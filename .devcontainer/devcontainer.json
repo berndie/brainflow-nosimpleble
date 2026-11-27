@@ -1,0 +1,53 @@
+// .devcontainer/devcontainer.json — BrainFlow dev (C++ core + Python binding) + Claude Code
+// Use with the devcontainer CLI:  npm i -g @devcontainers/cli
+{
+  "name": "brainflow-biosemi",
+
+  // Ubuntu 24.04 C++ image: gcc/g++, cmake (>=3.16), ninja, gdb, valgrind, clang already included
+  "image": "mcr.microsoft.com/devcontainers/cpp:ubuntu-24.04",
+
+  "features": {
+    // Python for the binding + BrainFlow's tools/build.py and tests
+    "ghcr.io/devcontainers/features/python:1": { "version": "3.12" },
+    // Node for Claude Code (the feature will also add it if missing, this just pins LTS)
+    "ghcr.io/devcontainers/features/node:1": { "version": "lts" },
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {},
+    // gh CLI so Claude (or you) can fork / push / open the PR
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    // Extra system libs without a Dockerfile
+    "ghcr.io/rocker-org/devcontainer-features/apt-packages:1": {
+      "packages": "libusb-1.0-0-dev,usbutils,libdbus-1-dev,libbluetooth-dev,pkg-config,clang-format,ccache"
+    }
+  },
+
+  "remoteUser": "vscode",
+
+  "containerEnv": {
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
+    "CCACHE_DIR": "/home/vscode/.ccache"
+  },
+
+  // Pass your key through if you use the API instead of `claude login` (leave unset otherwise)
+  "remoteEnv": {
+    "ANTHROPIC_API_KEY": "${localEnv:ANTHROPIC_API_KEY}",
+    "GH_TOKEN": "${localEnv:GH_TOKEN}"
+  },
+
+  "mounts": [
+    // Persist Claude Code login/settings/history across rebuilds
+    "source=claude-code-config-${devcontainerId},target=/home/vscode/.claude,type=volume",
+    "source=brainflow-ccache-${devcontainerId},target=/home/vscode/.ccache,type=volume"
+  ],
+
+  // Linux host only: expose the BioSemi USB2 receiver to the container.
+  // Remove this block if you develop against the emulator or ActiView over TCP.
+  "runArgs": [
+    "--device=/dev/bus/usb",
+    "--device-cgroup-rule=c 189:* rmw"
+  ],
+
+  "postStartCommand": "",
+  // Fix volume ownership, then install Python test deps + the binding in editable mode
+  "postCreateCommand": "sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/.ccache && python -m pip install --upgrade pip numpy scipy pytest && python -m pip install -e python_package",
+
+}
