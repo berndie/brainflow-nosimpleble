@@ -1,0 +1,21 @@
+name: Setup Rust for the BrainFlow BLE adapter
+description: Installs stable Rust plus extra targets for src/ble/adapters/btleplug (fork-owned).
+inputs:
+  targets:
+    description: Space-separated extra Rust target triples, e.g. "aarch64-apple-darwin x86_64-apple-darwin".
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Install Rust
+      shell: bash
+      env:
+        RUST_TARGETS: ${{ inputs.targets }}
+      run: |
+        rustup toolchain install stable --profile minimal
+        rustup default stable
+        for target in $RUST_TARGETS; do
+          rustup target add "$target"
+        done
+        cargo --version

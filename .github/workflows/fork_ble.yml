@@ -1,0 +1,124 @@
+# Fork-owned: checks for the BrainFlow BLE port and its adapters (src/ble). Upstream workflows
+# keep their own jobs; this file holds everything the fork adds so upstream merges stay small.
+name: Fork BLE
+
+on: [push, pull_request]
+
+jobs:
+  Guard:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Clone Repository
+      uses: actions/checkout@v4
+    - name: No SimpleBLE
+      run: tools/fork/check_no_simpleble.sh
+    - name: Setup Rust For BLE Adapter
+      uses: ./.github/actions/setup-rust-ble
+    - name: BLE Adapter License Check
+      run: python3 tools/ble/check_adapter_licenses.py
+
+  Linux:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Clone Repository
+      uses: actions/checkout@v4
+    - name: Install Dependencies
+      run: |
+        sudo -H apt-get update -y
+        sudo -H apt-get install -y libdbus-1-dev ninja-build
+      env:
+        DEBIAN_FRONTEND: noninteractive
+    - name: Setup Rust For BLE Adapter
+      uses: ./.github/actions/setup-rust-ble
+    - name: Install Python 3.11
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - name: Compile BrainFlow With BLE
+      run: |
+        cmake -S . -B build_ble -G Ninja -DBUILD_BLE=ON -DBUILD_TESTS=ON -DWARNINGS_AS_ERRORS=ON -DCMAKE_BUILD_TYPE=Release
+        cmake --build build_ble
+    - name: Compile BrainFlow Without BLE
+      run: |
+        cmake -S . -B build_noble -G Ninja -DBUILD_BLE=OFF -DWARNINGS_AS_ERRORS=ON -DBRAINFLOW_COPY_TO_PACKAGE_DIRS=OFF -DCMAKE_BUILD_TYPE=Release
+        cmake --build build_noble
+        # rebuild the BLE variant so compiled/ holds it again
+        touch src/board_controller/ble_lib_board.cpp
+        cmake --build build_ble
+    - name: BLE Port Contract Tests Mock Adapter
+      run: build/tests/brainflow_tests --gtest_filter='BlePort*'
+    - name: BLE Port Contract Tests btleplug Adapter
+      # no BlueZ on hosted runners: checks the adapter loads and fails cleanly, hardware cases skip
+      run: build/tests/brainflow_tests --gtest_filter='BlePort*'
+      env:
+        BRAINFLOW_BLE_LIB: ${{ github.workspace }}/compiled/libbrainflow_ble.so
+    - name: All Unit Tests
+      run: build/tests/brainflow_tests
+    - name: Ganglion BLE Mock End To End Test
+      run: |
+        python -m pip install ./python_package
+        python src/ble/tests/ganglion_mock_e2e.py
+      env:
+        BRAINFLOW_BLE_LIB: ${{ github.workspace }}/compiled/libbrainflow_ble_mock.so
+    - name: BLE Adapter Unit Tests
+      run: cargo test --manifest-path src/ble/adapters/btleplug/Cargo.toml
+
+  MacOS:
+    runs-on: macos-15
+    steps:
+    - name: Clone Repository
+      uses: actions/checkout@v4
+    - name: Install Ninja
+      run: command -v ninja || brew install ninja
+    - name: Setup Rust For BLE Adapter
+      uses: ./.github/actions/setup-rust-ble
+      with:
+        targets: aarch64-apple-darwin x86_64-apple-darwin
+    - name: Install Python 3.11
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - name: Compile Universal BrainFlow With BLE
+      run: |
+        cmake -S . -B build_ble -G Ninja -DBUILD_BLE=ON -DBUILD_TESTS=ON -DWARNINGS_AS_ERRORS=ON -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13 -DCMAKE_BUILD_TYPE=Release
+        cmake --build build_ble
+    - name: Check Universal BLE Adapter
+      run: |
+        lipo -info compiled/libbrainflow_ble.dylib
+        lipo compiled/libbrainflow_ble.dylib -verify_arch arm64 x86_64
+    - name: BLE Port Contract Tests Mock Adapter
+      # the btleplug adapter is not exercised: CoreBluetooth access from an unbundled binary can be killed by TCC
+      run: build/tests/brainflow_tests --gtest_filter='BlePort*'
+    - name: Ganglion BLE Mock End To End Test
+      run: |
+        python -m pip install ./python_package
+        python src/ble/tests/ganglion_mock_e2e.py
+      env:
+        BRAINFLOW_BLE_LIB: ${{ github.workspace }}/compiled/libbrainflow_ble_mock.dylib
+    - name: BLE Adapter Unit Tests
+      run: cargo test --manifest-path src/ble/adapters/btleplug/Cargo.toml
+
+  Windows:
+    runs-on: windows-2022
+    steps:
+    - name: Clone Repository
+      uses: actions/checkout@v4
+    - name: Setup Rust For BLE Adapter
+      uses: ./.github/actions/setup-rust-ble
+      with:
+        targets: i686-pc-windows-msvc x86_64-pc-windows-msvc
+    - name: Compile x64 With BLE
+      run: |
+        cmake -S . -B build64 -G "Visual Studio 17 2022" -A x64 -DBUILD_BLE=ON -DBUILD_TESTS=ON -DWARNINGS_AS_ERRORS=ON
+        cmake --build build64 --config Release --parallel 2
+    - name: Compile Win32 BLE Adapter
+      run: |
+        cmake -S . -B build32 -G "Visual Studio 17 2022" -A Win32 -DBUILD_BLE=ON -DBRAINFLOW_COPY_TO_PACKAGE_DIRS=OFF
+        cmake --build build32 --config Release --target brainflow_ble_btleplug
+        dir compiled\brainflow_ble32.dll
+      shell: cmd
+    - name: BLE Port Contract Tests Mock Adapter
+      run: build\tests\Release\brainflow_tests.exe --gtest_filter=BlePort*
+      shell: cmd
+    - name: BLE Adapter Unit Tests
+      run: cargo test --manifest-path src/ble/adapters/btleplug/Cargo.toml

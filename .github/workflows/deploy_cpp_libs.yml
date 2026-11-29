@@ -19,15 +19,11 @@ jobs:
       uses: actions/checkout@v2
     - name: Add msbuild to PATH
       uses: microsoft/setup-msbuild@v1.0.2
-    # btleplug BLE adapter is built by CMake with cargo, matching BrainFlow's MSVC runtime
-    - name: Install Rust
-      run: |
-        rustup toolchain install stable --profile minimal
-        rustup default stable
-        rustup target add i686-pc-windows-msvc x86_64-pc-windows-msvc
-        cargo --version
-      shell: cmd
     # compile and prepare everything
+    - name: Setup Rust For BLE Adapter
+      uses: ./.github/actions/setup-rust-ble
+      with:
+        targets: i686-pc-windows-msvc x86_64-pc-windows-msvc
     - name: Compile ${{ matrix.build_type }} ${{ matrix.arch }} with MSVC runtime ${{ matrix.msvc_runtime }}
       run: |
         mkdir %GITHUB_WORKSPACE%\%BUILD%_%RUNTIME%_%ARCH%
@@ -71,14 +67,11 @@ jobs:
           brew install ninja
         fi
         ninja --version
-    # ManyLinux installs its own Rust inside the container
-    - name: Install Rust MacOS
+    - name: Setup Rust For BLE Adapter
       if: runner.os == 'macOS'
-      run: |
-        rustup toolchain install stable --profile minimal
-        rustup default stable
-        rustup target add aarch64-apple-darwin x86_64-apple-darwin
-        cargo --version
+      uses: ./.github/actions/setup-rust-ble
+      with:
+        targets: aarch64-apple-darwin x86_64-apple-darwin
     - name: Compile BrainFlow for MacOS
       if: runner.os == 'macOS'
       run: |
@@ -110,8 +103,7 @@ jobs:
             sleep 5
           done
           /opt/python/cp36-cp36m/bin/pip3.6 install cmake==3.21.4
-          curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
-          . "$HOME/.cargo/env"
+          "$GITHUB_WORKSPACE/tools/ble/install_rust.sh"
           cd "$GITHUB_WORKSPACE"
           mkdir build_docker
           cd build_docker
