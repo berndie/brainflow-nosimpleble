@@ -1,6 +1,6 @@
-# Fork-owned: checks for the BrainFlow BLE port and its adapters (src/ble). Upstream workflows
+# brainflow-nosimpleble (fork-owned): checks for the BLE port and its adapters (src/ble). Upstream workflows
 # keep their own jobs; this file holds everything the fork adds so upstream merges stay small.
-name: Fork BLE
+name: brainflow-nosimpleble BLE
 
 on: [push, pull_request]
 

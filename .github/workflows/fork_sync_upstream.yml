@@ -1,4 +1,4 @@
-# Fork-owned: merges upstream BrainFlow into a sync branch and opens a pull request.
+# brainflow-nosimpleble (fork-owned): merges upstream BrainFlow into a sync branch and opens a pull request.
 #
 # Pull requests opened with the default GITHUB_TOKEN do not trigger other workflows. To get CI
 # on sync pull requests, add a repository secret FORK_SYNC_TOKEN (a fine-grained token with
@@ -66,7 +66,7 @@ jobs:
         git push --force origin "$SYNC_BRANCH"
         if [ -z "$(gh pr list --head "$SYNC_BRANCH" --state open --json number --jq '.[].number')" ]; then
           gh pr create --head "$SYNC_BRANCH" --base "${{ github.event.repository.default_branch }}" \
-            --title "Merge upstream BrainFlow $UPSTREAM_REF" \
+            --title "Merge upstream BrainFlow $UPSTREAM_REF into brainflow-nosimpleble" \
             --body "Automated merge of brainflow-dev/brainflow \`$UPSTREAM_REF\` by \`tools/fork/sync_upstream.sh\`. SimpleBLE changes are dropped automatically. Merge with a merge commit, not squash, so the next sync starts from here."
         fi
     - name: Report Conflicts

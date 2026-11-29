@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fails if SimpleBLE (BUSL-1.1) or a build reference to it came back, e.g. through a merge from
+# brainflow-nosimpleble guard. Fails if SimpleBLE (BUSL-1.1) or a build reference to it came back, e.g. through a merge from
 # upstream BrainFlow. The only allowed "simplecble" headers are the fork's compatibility shims
 # in src/ble/compat, which contain no SimpleBLE code.
 set -u

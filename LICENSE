@@ -20,9 +20,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-THIRD-PARTY NOTICE: BrainFlow's Bluetooth Low Energy support (src/ble) is built on
-btleplug (https://github.com/deviceplug/btleplug), licensed under MIT, Apache-2.0 or
-BSD-3-Clause, and on other Rust crates under MIT, Apache-2.0, BSD-3-Clause or Unicode-3.0
-licenses. tools/ble/check_adapter_licenses.py verifies that every linked crate keeps a
-license permitting commercial use. On Linux, the BLE adapter links the system libdbus-1
-library dynamically (AFL-2.1 or GPL-2.0-or-later, used under AFL-2.1).
+THIRD-PARTY NOTICE (brainflow-nosimpleble): this fork of BrainFlow does not include
+SimpleBLE. Its Bluetooth Low Energy support (src/ble) is built on btleplug
+(https://github.com/deviceplug/btleplug), licensed under MIT, Apache-2.0 or
+BSD-3-Clause, and on other Rust crates under MIT, Apache-2.0, BSD-3-Clause or
+Unicode-3.0 licenses. tools/ble/check_adapter_licenses.py verifies that every linked
+crate keeps a license permitting commercial use. On Linux, the BLE adapter links the
+system libdbus-1 library dynamically (AFL-2.1 or GPL-2.0-or-later, used under AFL-2.1).

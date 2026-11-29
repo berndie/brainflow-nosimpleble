@@ -1,13 +1,18 @@
 <!-- fork-notice:start (fork-owned block; tools/fork/sync_upstream.sh keeps it on top of upstream's README) -->
 > [!NOTE]
-> **This is the btleplug edition of BrainFlow.** It is a fork of
-> [brainflow-dev/brainflow](https://github.com/brainflow-dev/brainflow) that talks to BLE boards
-> (Ganglion native, Muse 2/S, Muse S Athena, BrainAlive, AAVAA v3) through
-> [btleplug](https://github.com/deviceplug/btleplug) (MIT / Apache-2.0 / BSD-3-Clause) instead of
-> SimpleBLE (BUSL-1.1), so it can be used commercially without a SimpleBLE licence.
-> Everything else, including new boards, follows upstream BrainFlow. This fork is not an official
-> BrainFlow release. See [FORK.md](FORK.md) for what differs and how it tracks upstream, and
-> [src/ble/README.md](src/ble/README.md) for the BLE design and platform status.
+> **brainflow-nosimpleble** is BrainFlow with cross-platform Bluetooth Low Energy support, but
+> without SimpleBLE.
+>
+> It is a fork of [brainflow-dev/brainflow](https://github.com/brainflow-dev/brainflow) with the
+> same API, so existing BrainFlow code works unchanged. The BLE boards (Ganglion native, Muse 2/S,
+> Muse S Athena, BrainAlive, AAVAA v3) run on [btleplug](https://github.com/deviceplug/btleplug)
+> (MIT / Apache-2.0 / BSD-3-Clause) on Linux (BlueZ), Windows (WinRT) and macOS (CoreBluetooth).
+> No SimpleBLE (BUSL-1.1) code is included, so no SimpleBLE commercial licence is needed. Android
+> and iOS BLE are in progress; see the [platform status](src/ble/README.md#platform-status).
+>
+> All other boards and features follow upstream BrainFlow. brainflow-nosimpleble is not an
+> official BrainFlow release. [FORK.md](FORK.md) explains what differs and how the fork tracks
+> upstream.
 <!-- fork-notice:end -->
 
 <p align="center">

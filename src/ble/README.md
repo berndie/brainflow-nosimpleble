@@ -1,4 +1,7 @@
-# BrainFlow BLE: port and adapters
+# brainflow-nosimpleble BLE: port and adapters
+
+This is the BLE layer of brainflow-nosimpleble: cross-platform BLE for BrainFlow without
+SimpleBLE.
 
 BrainFlow's Bluetooth Low Energy boards (Ganglion native, Muse 2/S, Muse S Athena, BrainAlive,
 AAVAA v3) no longer depend on a specific BLE library. They talk to a **port**, a small C ABI

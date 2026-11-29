@@ -1,8 +1,14 @@
-# BrainFlow without SimpleBLE
+# brainflow-nosimpleble
 
-This repository is a fork of [brainflow-dev/brainflow](https://github.com/brainflow-dev/brainflow)
+brainflow-nosimpleble is BrainFlow with cross-platform Bluetooth Low Energy support, but without
+SimpleBLE. It is a fork of [brainflow-dev/brainflow](https://github.com/brainflow-dev/brainflow)
 that replaces SimpleBLE (BUSL-1.1, which needs a paid licence for commercial use) with
-permissively licensed BLE backends. Everything else, including new boards, comes from upstream.
+[btleplug](https://github.com/deviceplug/btleplug) (MIT / Apache-2.0 / BSD-3-Clause) behind a
+BrainFlow-owned BLE port. The BrainFlow API is unchanged. Everything else, including new boards,
+comes from upstream.
+
+BLE runs on Linux (BlueZ), Windows (WinRT) and macOS (CoreBluetooth). Android and iOS are in
+progress; [src/ble/README.md](src/ble/README.md#platform-status) has the per-platform status.
 
 ## How the fork is laid out
 

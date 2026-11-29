@@ -1,5 +1,5 @@
 #!/bin/sh
-# Merge upstream BrainFlow into the current branch of this fork.
+# Merge upstream BrainFlow into the current branch of brainflow-nosimpleble.
 #
 #   tools/fork/sync_upstream.sh [upstream-ref]
 #
