@@ -1,3 +1,15 @@
+<!-- fork-notice:start (fork-owned block; tools/fork/sync_upstream.sh keeps it on top of upstream's README) -->
+> [!NOTE]
+> **This is the btleplug edition of BrainFlow.** It is a fork of
+> [brainflow-dev/brainflow](https://github.com/brainflow-dev/brainflow) that talks to BLE boards
+> (Ganglion native, Muse 2/S, Muse S Athena, BrainAlive, AAVAA v3) through
+> [btleplug](https://github.com/deviceplug/btleplug) (MIT / Apache-2.0 / BSD-3-Clause) instead of
+> SimpleBLE (BUSL-1.1), so it can be used commercially without a SimpleBLE licence.
+> Everything else, including new boards, follows upstream BrainFlow. This fork is not an official
+> BrainFlow release. See [FORK.md](FORK.md) for what differs and how it tracks upstream, and
+> [src/ble/README.md](src/ble/README.md) for the BLE design and platform status.
+<!-- fork-notice:end -->
+
 <p align="center">
     <img width="400" height="160" src="https://live.staticflickr.com/65535/49908747533_f359f83610_w.jpg">
     <br>

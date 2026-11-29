@@ -20,6 +20,8 @@ The fork keeps its changes in its own files so that merging upstream rarely conf
 Changes to upstream files, kept as small as possible:
 
 * `third_party/SimpleBLE` is deleted.
+* `README.md` starts with a fork notice between `fork-notice` markers. The sync script keeps
+  it on top if upstream rewrites the README opening.
 * `src/board_controller/ble_lib_board.{h,cpp}` keep upstream's `simpleble_*` driver API but
   forward to the BLE port. `src/ble/compat/simplecble/*.h` provide the type names, so the BLE
   drivers are upstream's files.

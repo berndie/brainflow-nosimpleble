@@ -8,6 +8,8 @@
 #
 # Conflicts that this fork always resolves the same way are handled automatically:
 #   * third_party/SimpleBLE/**  : upstream changed SimpleBLE, the fork deleted it -> keep deleted
+#   * README.md                 : take upstream's README and put the fork notice block (between
+#                                 the fork-notice markers) back on top
 # Any other conflict stops the script with the merge left in progress, so it can be finished by
 # hand (resolve, git add, git commit) or abandoned (git merge --abort).
 #
@@ -38,6 +40,11 @@ if git merge-base --is-ancestor "$upstream_commit" HEAD; then
     exit 0
 fi
 
+# Fork notice block at the top of README.md, taken from the fork's current README.
+notice_file=$(mktemp)
+trap 'rm -f "$notice_file"' EXIT
+sed -n '/^<!-- fork-notice:start/,/^<!-- fork-notice:end -->$/p' README.md > "$notice_file"
+
 message="Merge $UPSTREAM_REMOTE/$UPSTREAM_REF ($(git rev-parse --short "$upstream_commit")) into $(git rev-parse --abbrev-ref HEAD)"
 if ! git merge --no-ff --no-edit -m "$message" "$upstream_commit"; then
     # Keep SimpleBLE deleted whatever upstream did to it.
@@ -46,6 +53,13 @@ if ! git merge --no-ff --no-edit -m "$message" "$upstream_commit"; then
     if [ -e third_party/SimpleBLE ]; then
         git rm -r -f -q --ignore-unmatch -- third_party/SimpleBLE
         rm -rf third_party/SimpleBLE
+    fi
+    # README.md: upstream's text wins, the fork notice goes back on top.
+    if [ -s "$notice_file" ] && git diff --name-only --diff-filter=U -- README.md | grep -q .; then
+        git checkout --theirs -- README.md
+        { cat "$notice_file"; echo; sed '/^<!-- fork-notice:start/,/^<!-- fork-notice:end -->$/d' README.md; } > README.md.fork
+        mv README.md.fork README.md
+        git add README.md
     fi
     remaining=$(git diff --name-only --diff-filter=U)
     if [ -n "$remaining" ]; then
