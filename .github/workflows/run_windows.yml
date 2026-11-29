@@ -49,7 +49,7 @@ jobs:
     - name: Setup Rust For BLE Adapter
       uses: ./.github/actions/setup-rust-ble
       with:
-        targets: i686-pc-windows-msvc
+        targets: i686-pc-windows-msvc x86_64-pc-windows-msvc
     # compile and prepare everything
     - name: Compile x32
       run: |
