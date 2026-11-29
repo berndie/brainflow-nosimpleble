@@ -12,6 +12,9 @@ jobs:
       uses: actions/checkout@v4
     - name: No SimpleBLE
       run: tools/fork/check_no_simpleble.sh
+    - name: Package Renames Still Apply
+      # fails when an upstream change moves a line that tools/fork/apply_package_names.py edits
+      run: python3 tools/fork/apply_package_names.py --check
     - name: Setup Rust For BLE Adapter
       uses: ./.github/actions/setup-rust-ble
     - name: BLE Adapter License Check

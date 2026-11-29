@@ -32,6 +32,8 @@ jobs:
       uses: actions/setup-python@v4
       with:
         python-version: '3.10'
+    - name: Apply brainflow-nosimpleble Package Names
+      run: python tools/fork/apply_package_names.py
     - name: Install Python Deploy Tools
       run: |
         python -m pip install --upgrade pip

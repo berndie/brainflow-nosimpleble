@@ -1,0 +1,9 @@
+{
+    "_comment": "Published package names for brainflow-nosimpleble. Applied at release time by tools/fork/apply_package_names.py; the package files in git keep upstream's names so upstream merges stay clean. Import names (import brainflow, brainflow.*, using brainflow, use brainflow) do not change.",
+    "fork_name": "brainflow-nosimpleble",
+    "python": "brainflow-nosimpleble",
+    "npm": "brainflow-nosimpleble",
+    "maven_artifact_id": "brainflow-nosimpleble",
+    "nuget": "brainflow-nosimpleble",
+    "cargo": "brainflow-nosimpleble"
+}

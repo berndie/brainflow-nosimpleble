@@ -33,9 +33,42 @@ Changes to upstream files, kept as small as possible:
   drivers are upstream's files.
 * Three driver bug fixes (scan-stop deadlock in Ganglion, Muse, AAVAA; Ganglion firmware read).
   They do not depend on the fork and should be sent upstream.
+* `.github/workflows/deploy.yml` runs `tools/fork/apply_package_names.py` before packaging (see
+  "Package names" below).
 * A few lines in `src/board_controller/build.cmake`, `src/tests/build.cmake`, the workflows
   (Rust setup, `-DBUILD_BLE=ON` in release builds), package library lists (`brainflow_ble`
   instead of `simpleble-c`), `LICENSE`, Android AAR scripts and build docs.
+
+## Package names
+
+Published packages are named `brainflow-nosimpleble`, so they do not clash with upstream's
+`brainflow` on PyPI, npm, NuGet, crates.io and GitHub Packages (Maven artifact
+`org.brainflow:brainflow-nosimpleble`). Switching from upstream is a package swap:
+
+| Language | Install                                   | Code                                        |
+|----------|-------------------------------------------|---------------------------------------------|
+| Python   | `pip install brainflow-nosimpleble`        | unchanged (`import brainflow`)              |
+| Java     | artifact `org.brainflow:brainflow-nosimpleble` | unchanged (`import brainflow.*`)         |
+| C#       | NuGet `brainflow-nosimpleble`               | unchanged (`using brainflow;`)              |
+| Rust     | `brainflow-nosimpleble = "<version>"`       | unchanged (`use brainflow::...`)            |
+| Node.js  | `npm install brainflow-nosimpleble`         | `require('brainflow-nosimpleble')` / `from 'brainflow-nosimpleble'` |
+
+Install one or the other, not both: except on npm they provide the same import name.
+
+The names live only in `tools/fork/package_names.json`. The package files in git keep upstream's
+names; `tools/fork/apply_package_names.py` rewrites them at release time, as upstream's
+`deploy.yml` already does for version numbers. It also points repository URLs and Maven
+publishing at the fork (from `GITHUB_REPOSITORY`) and puts the README fork notice on the PyPI
+page. Each edit must match exactly once, and `fork_ble.yml` runs it with `--check`, so an upstream
+change that moves one of those lines fails CI instead of publishing under the wrong name.
+
+To build packages with the fork names locally:
+
+```bash
+python3 tools/fork/apply_package_names.py --repository <owner>/brainflow-nosimpleble
+```
+
+(this edits the working tree; `git checkout -- python_package nodejs_package java_package csharp_package rust_package` undoes it).
 
 ## Following upstream
 
