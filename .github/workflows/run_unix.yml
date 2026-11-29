@@ -65,21 +65,21 @@ jobs:
       uses: actions/setup-java@v1
       with:
         java-version: 11.0.3
-    # build SimpleCBLE outside from brainflow because of different deployment targets
-    - name: Compile SimpleCBLE MacOS
-      if: runner.os == 'macOS'
+    # btleplug BLE adapter (src/ble/adapters/btleplug) is built by CMake with cargo
+    - name: Install Rust
       run: |
-        mkdir $GITHUB_WORKSPACE/third_party/SimpleBLE/simplecble/build
-        cd $GITHUB_WORKSPACE/third_party/SimpleBLE/simplecble/build
-        cmake -G Ninja -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15 -DCMAKE_INSTALL_PREFIX=$GITHUB_WORKSPACE/installed -DCMAKE_BUILD_TYPE=Release ..
-        ninja
-        ninja install
+        rustup toolchain install stable --profile minimal
+        rustup default stable
+        if [ "$RUNNER_OS" == "macOS" ]; then
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+        fi
+        cargo --version
     - name: Compile BrainFlow MacOS
       if: runner.os == 'macOS'
       run: |
         mkdir $GITHUB_WORKSPACE/build
         cd $GITHUB_WORKSPACE/build
-        cmake -G Ninja -DBRAINFLOW_VERSION=$BRAINFLOW_VERSION -DBUILD_ONNX=ON -DBUILD_BLUETOOTH=ON -DBUILD_TESTS=ON -DWARNINGS_AS_ERRORS=ON -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13 -DCMAKE_INSTALL_PREFIX=$GITHUB_WORKSPACE/installed -DCMAKE_BUILD_TYPE=Release ..
+        cmake -G Ninja -DBRAINFLOW_VERSION=$BRAINFLOW_VERSION -DBUILD_ONNX=ON -DBUILD_BLE=ON -DBUILD_BLUETOOTH=ON -DBUILD_TESTS=ON -DWARNINGS_AS_ERRORS=ON -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13 -DCMAKE_INSTALL_PREFIX=$GITHUB_WORKSPACE/installed -DCMAKE_BUILD_TYPE=Release ..
         ninja
         ninja install
       env:
@@ -174,7 +174,7 @@ jobs:
       run: |
         mkdir $GITHUB_WORKSPACE/build
         cd $GITHUB_WORKSPACE/build
-        cmake -DBRAINFLOW_VERSION=$BRAINFLOW_VERSION -DBUILD_BLUETOOTH=ON -DBUILD_ONNX=ON -DBUILD_TESTS=ON -DWARNINGS_AS_ERRORS=ON -DCMAKE_INSTALL_PREFIX=$GITHUB_WORKSPACE/installed -DCMAKE_BUILD_TYPE=Release ..
+        cmake -DBRAINFLOW_VERSION=$BRAINFLOW_VERSION -DBUILD_BLE=ON -DBUILD_BLUETOOTH=ON -DBUILD_ONNX=ON -DBUILD_TESTS=ON -DWARNINGS_AS_ERRORS=ON -DCMAKE_INSTALL_PREFIX=$GITHUB_WORKSPACE/installed -DCMAKE_BUILD_TYPE=Release ..
         make
         make install
       env:
@@ -197,6 +197,8 @@ jobs:
             sleep 5
           done
           /opt/python/cp36-cp36m/bin/pip3.6 install cmake==3.21.4
+          curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          . "$HOME/.cargo/env"
           cd "$GITHUB_WORKSPACE"
           mkdir build_docker
           cd build_docker
@@ -261,6 +263,26 @@ jobs:
     # start testing
     - name: Run unit tests
       run: $GITHUB_WORKSPACE/build/tests/brainflow_tests
+    - name: BLE Port Contract Tests btleplug Adapter
+      # No BlueZ on hosted runners: checks the adapter loads and fails cleanly, hardware cases skip.
+      # Not on macOS: CoreBluetooth access from an unbundled test binary can be killed by TCC.
+      if: (matrix.os == 'ubuntu-latest')
+      run: $GITHUB_WORKSPACE/build/tests/brainflow_tests --gtest_filter='BlePort*'
+      env:
+        BRAINFLOW_BLE_LIB: ${{ github.workspace }}/compiled/libbrainflow_ble.so
+    - name: Ganglion BLE Mock End To End Test
+      run: |
+        if [ "$RUNNER_OS" == "macOS" ]; then
+          export BRAINFLOW_BLE_LIB=$GITHUB_WORKSPACE/compiled/libbrainflow_ble_mock.dylib
+        else
+          export BRAINFLOW_BLE_LIB=$GITHUB_WORKSPACE/compiled/libbrainflow_ble_mock.so
+        fi
+        python3 $GITHUB_WORKSPACE/src/ble/tests/ganglion_mock_e2e.py
+    - name: BLE Adapter Unit Tests
+      run: cargo test --manifest-path $GITHUB_WORKSPACE/src/ble/adapters/btleplug/Cargo.toml
+    - name: BLE Adapter License Check
+      if: (matrix.os == 'ubuntu-latest')
+      run: python3 $GITHUB_WORKSPACE/tools/ble/check_adapter_licenses.py
     - name: Synthetic C# Test MacOS
       if: runner.os == 'macOS'
       run: |

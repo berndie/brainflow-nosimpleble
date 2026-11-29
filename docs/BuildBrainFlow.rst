@@ -347,6 +347,7 @@ Compilation instructions:
 - `Download Android NDK <https://developer.android.com/ndk/downloads>`_
 - `Download Ninja <https://github.com/ninja-build/ninja/releases>`_ or get one from the *tools* folder, make sure that *ninja.exe*  is in search path
 - You can also try *MinGW Makefiles* instead *Ninja*, but it's not tested and may not work
+- Install Rust from `rustup <https://rustup.rs>`_ and its Android targets: *rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android* (the btleplug BLE adapter is always built for Android)
 - Build C++ code using cmake and *Ninja* for **all ABIs**
 - Compiled libraries will be in *tools/jniLibs* folder
 - Build the AAR using *tools/build_android_aar.py*
@@ -368,7 +369,7 @@ Compilation instructions:
         # to build(should be run for each ABI from previous step**
         cmake --build . --target install --config Release -j 2 --parallel 2
 
-        # build Java wrapper, SimpleBLE bridge jar, and package single Android artifact
+        # build Java wrapper and package single Android artifact
         python tools/build_android_aar.py
 
         # or build native libraries and package a local AAR in one command

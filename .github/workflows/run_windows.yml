@@ -46,6 +46,8 @@ jobs:
       with:
         rust-version: stable
         components: cargo,rustc,rust-std
+    - name: Add 32-bit Rust Target For BLE Adapter
+      run: rustup target add i686-pc-windows-msvc
     # compile and prepare everything
     - name: Compile x32
       run: |

@@ -83,17 +83,19 @@ Pass `-DCARGO_EXECUTABLE=...` if cargo is not on `PATH`, and
 | Platform        | State                                                                                  |
 |-----------------|----------------------------------------------------------------------------------------|
 | Linux x64       | Builds and links. Contract and end-to-end tests pass on the mock adapter. The btleplug adapter loads and reports "no adapter" cleanly without BlueZ. Not yet tested against a real device. |
-| Windows         | Code paths exist (WinRT via btleplug). Not built yet: needs the CI follow-up.          |
-| macOS           | Code paths exist (CoreBluetooth). Not built yet: universal binaries need `lipo` of two cargo targets, and `CMAKE_OSX_DEPLOYMENT_TARGET` is passed to cargo. |
+| Windows         | Code paths exist (WinRT via btleplug). Built in CI (`run_windows.yml`, `deploy_cpp_libs.yml`) for x64 and Win32 (`i686-pc-windows-msvc`); `MSVC_RUNTIME=static` builds the adapter with `+crt-static`. Not tested against a device. |
+| macOS           | Code paths exist (CoreBluetooth). Each `CMAKE_OSX_ARCHITECTURES` entry is a separate cargo build, merged with `lipo`; `CMAKE_OSX_DEPLOYMENT_TARGET` is passed to cargo (at least 11.0 for arm64). Built in CI; the btleplug contract run is skipped there because TCC can kill unbundled binaries that touch CoreBluetooth. |
 | iOS             | Static linking is wired (`STATIC_BRAINFLOW_BLE`). Not built yet.                       |
 | Android         | Static linking is wired, but **not functional**: `bf_ble_android_set_jvm` must call `btleplug::platform::init` with a `JNIEnv`, and btleplug's droidplug Java classes must be packaged into the AAR (this replaces the old SimpleBLE bridge jar). |
 
 ## Follow-ups
 
-* CI (`.github/workflows/*.yml`): drop the SimpleCBLE build steps, install Rust, build with
-  `-DBUILD_BLE=ON`, run the contract suite and the licence check.
-* Android: implement the JVM hook and package droidplug (`tools/build_android_aar.py`,
-  `tools/package_android_aar.py`).
+* CI: done in the workflow files (Rust install, `-DBUILD_BLE=ON`, contract suite on both
+  adapters, Ganglion mock end-to-end, `cargo test`, licence check, rustup inside manylinux), but
+  not yet run on GitHub.
+* Android: implement the JVM hook and package droidplug (`tools/build_android_aar.py` has a
+  TODO; `tools/package_android_aar.py --extra-jar` ships extra jars). The SimpleBLE bridge jar
+  and `libsimpleble-c.so` are no longer packaged.
 * Apple: universal macOS dylib, iOS XCFramework slices (`tools/apple/*`).
-* manylinux: the adapter needs `libdbus-1` at build time and `cargo` in the container. Run
+* manylinux: CI installs rustup inside the container (`dbus-devel` was already installed). Run
   `cargo vendor` for offline builds.

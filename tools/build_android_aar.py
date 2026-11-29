@@ -47,7 +47,7 @@ def resolve_android_jar(android_sdk_root, android_api_level):
         key=lambda path: int(path.name.split('-')[1]) if path.name.split('-')[1].isdigit() else -1)
     if available:
         fallback = available[-1]
-        print('Requested %s was not found, using %s for bridge compilation.' %
+        print('Requested %s was not found, using %s.' %
               (android_api_level, fallback.name), flush=True)
         return fallback / 'android.jar', fallback.name
 
@@ -127,29 +127,6 @@ def build_java(root):
         root)
 
 
-def build_simpleble_bridge(root, android_jar):
-    source_root = root / 'third_party' / 'SimpleBLE' / 'simpledroidbridge' / 'src' / 'main' / 'java'
-    source_files = sorted(source_root.rglob('*.java'))
-    if not source_files:
-        raise RuntimeError('No SimpleBLE Android bridge Java sources found under %s' % source_root)
-
-    classes_dir = root / 'tools' / 'simpleble-bridge-classes'
-    sources_file = root / 'tools' / 'simpleble-bridge-sources.txt'
-    bridge_jar = root / 'tools' / 'simpleble-bridge.jar'
-
-    if classes_dir.exists():
-        shutil.rmtree(classes_dir)
-    classes_dir.mkdir(parents=True)
-    sources_file.write_text(
-        '\n'.join(str(path) for path in source_files) + '\n', encoding='utf-8')
-
-    run_command([
-        resolve_executable('javac'), '-source', '8', '-target', '8', '-classpath', android_jar,
-        '-d', classes_dir, '@%s' % sources_file
-    ], root)
-    run_command([resolve_executable('jar'), 'cf', bridge_jar, '-C', classes_dir, '.'], root)
-
-
 def package_aar(args, root):
     cmd = [
         sys.executable,
@@ -192,12 +169,13 @@ def main():
     android_sdk_root = resolve_android_sdk_root(args.android_sdk_root)
     android_jar, android_platform = resolve_android_jar(android_sdk_root, args.android_api_level)
     print('Using Android SDK: %s' % android_sdk_root, flush=True)
-    print('Using Android platform for bridge: %s' % android_platform, flush=True)
+    # TODO(android BLE): compile btleplug's droidplug Java classes against android_jar and ship
+    # them in the AAR (src/ble/README.md, "Platform status").
+    print('Using Android platform: %s (%s)' % (android_platform, android_jar), flush=True)
 
     if args.build_native:
         build_native(args, root, android_sdk_root)
     build_java(root)
-    build_simpleble_bridge(root, android_jar)
     package_aar(args, root)
 
 

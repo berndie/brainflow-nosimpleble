@@ -388,9 +388,6 @@ src/ml/train/data/*.onnx
 tools/brainflow-android.aar
 build_android_aar/
 build_apple/
-tools/simpleble-bridge.jar
-tools/simpleble-bridge-classes/
-tools/simpleble-bridge-sources.txt
 
 # CMake & GNU Make
 CMakeCache.txt

@@ -6,7 +6,8 @@ from pathlib import Path
 
 
 ANDROID_ABIS = ('arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64')
-REQUIRED_NATIVE_LIBS = ('libBoardController.so', 'libsimpleble-c.so')
+# The btleplug BLE adapter is linked statically into libBoardController.so on Android.
+REQUIRED_NATIVE_LIBS = ('libBoardController.so',)
 
 
 def copy_file(src, dst):
@@ -55,8 +56,8 @@ def parse_args():
     parser.add_argument('--classes-jar', type=Path,
                         default=root / 'java_package' / 'brainflow' / 'target' /
                         'brainflow-jar-with-dependencies.jar')
-    parser.add_argument('--bridge-jar', type=Path,
-                        default=root / 'tools' / 'simpleble-bridge.jar')
+    parser.add_argument('--extra-jar', type=Path, action='append', default=[],
+                        help='Additional jar to ship under libs/ in the AAR.')
     parser.add_argument('--jni-libs', type=Path,
                         default=root / 'tools' / 'jniLibs')
     parser.add_argument('--output', type=Path,
@@ -71,14 +72,15 @@ def parse_args():
 def main():
     args = parse_args()
     classes_jar = args.classes_jar.resolve()
-    bridge_jar = args.bridge_jar.resolve()
+    extra_jars = [jar.resolve() for jar in args.extra_jar]
     jni_libs = args.jni_libs.resolve()
     output = args.output.resolve()
 
     if not classes_jar.is_file():
         raise RuntimeError('classes jar not found: %s' % classes_jar)
-    if not bridge_jar.is_file():
-        raise RuntimeError('SimpleBLE bridge jar not found: %s' % bridge_jar)
+    for jar in extra_jars:
+        if not jar.is_file():
+            raise RuntimeError('extra jar not found: %s' % jar)
     if not jni_libs.is_dir():
         raise RuntimeError('jniLibs directory not found: %s' % jni_libs)
 
@@ -109,7 +111,8 @@ def main():
         tmp_dir = Path(tmp_dir_name)
         write_manifest(tmp_dir / 'AndroidManifest.xml', args.package_name, args.min_sdk)
         copy_android_classes_jar(classes_jar, tmp_dir / 'classes.jar')
-        copy_file(bridge_jar, tmp_dir / 'libs' / 'simpleble-bridge.jar')
+        for jar in extra_jars:
+            copy_file(jar, tmp_dir / 'libs' / jar.name)
         (tmp_dir / 'R.txt').write_text('', encoding='utf-8')
 
         for abi in packaged_abis:
