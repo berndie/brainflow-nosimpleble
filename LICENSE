@@ -20,17 +20,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-IMPORTANT NOTICE: BrainFlow uses SimpleBLE, 
-which is owned by The California Open Source Company LLC and used under license. 
-As an End User of BrainFlow, you are prohibited from using, modifying, or 
-distributing SimpleBLE, or any part thereof, except as incorporated in this 
-Project. Specifically, you may not:
-
-a) Extract, isolate, or separate SimpleBLE from BrainFlow; 
-b) Modify, adapt or translate SimpleBLE; 
-c) Distribute, sublicense, rent, lease, lend, or transfer SimpleBLE to any third party; 
-d) Remove, obscure, or alter any copyright, trademark, or other proprietary rights 
-notices contained within SimpleBLE.
-Your use of this Application is subject to your compliance with these restrictions. 
-If you have any questions about these terms, please contact 
-The California Open Source Company LLC [contact@simpleble.org].
+THIRD-PARTY NOTICE: BrainFlow's Bluetooth Low Energy support (src/ble) is built on
+btleplug (https://github.com/deviceplug/btleplug), licensed under MIT, Apache-2.0 or
+BSD-3-Clause, and on other Rust crates under MIT, Apache-2.0, BSD-3-Clause or Unicode-3.0
+licenses. tools/ble/check_adapter_licenses.py verifies that every linked crate keeps a
+license permitting commercial use. On Linux, the BLE adapter links the system libdbus-1
+library dynamically (AFL-2.1 or GPL-2.0-or-later, used under AFL-2.1).

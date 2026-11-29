@@ -1,0 +1,33 @@
+// X-macro list of BlePortApi fields; each maps to the adapter symbol bf_ble_<field>.
+// Keep in sync with BlePortApi in ble_port.h and src/ble/include/brainflow_ble/brainflow_ble.h.
+BF_BLE_BIND (get_api_version);
+BF_BLE_BIND (get_backend_name);
+BF_BLE_BIND (free);
+BF_BLE_BIND (adapter_get_count);
+BF_BLE_BIND (adapter_is_bluetooth_enabled);
+BF_BLE_BIND (adapter_get_handle);
+BF_BLE_BIND (adapter_release_handle);
+BF_BLE_BIND (adapter_scan_for);
+BF_BLE_BIND (adapter_scan_start);
+BF_BLE_BIND (adapter_scan_stop);
+BF_BLE_BIND (adapter_set_callback_on_scan_start);
+BF_BLE_BIND (adapter_set_callback_on_scan_stop);
+BF_BLE_BIND (adapter_set_callback_on_scan_updated);
+BF_BLE_BIND (adapter_set_callback_on_scan_found);
+BF_BLE_BIND (peripheral_address);
+BF_BLE_BIND (peripheral_identifier);
+BF_BLE_BIND (peripheral_release_handle);
+BF_BLE_BIND (peripheral_connect);
+BF_BLE_BIND (peripheral_disconnect);
+BF_BLE_BIND (peripheral_is_connected);
+BF_BLE_BIND (peripheral_services_count);
+BF_BLE_BIND (peripheral_services_get);
+BF_BLE_BIND (peripheral_manufacturer_data_count);
+BF_BLE_BIND (peripheral_manufacturer_data_get);
+BF_BLE_BIND (peripheral_read);
+BF_BLE_BIND (peripheral_write_request);
+BF_BLE_BIND (peripheral_write_command);
+BF_BLE_BIND (peripheral_notify);
+BF_BLE_BIND (peripheral_indicate);
+BF_BLE_BIND (peripheral_unsubscribe);
+BF_BLE_BIND (android_set_jvm);

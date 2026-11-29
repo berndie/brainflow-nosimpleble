@@ -1,4 +1,4 @@
-// .devcontainer/devcontainer.json — BrainFlow dev (C++ core + Python binding) + Claude Code
+// .devcontainer/devcontainer.json — BrainFlow dev (C++ core, BLE adapter, Python/Java/Android packaging) + Claude Code
 // Use with the devcontainer CLI:  npm i -g @devcontainers/cli
 {
   "name": "brainflow-biosemi",
@@ -14,9 +14,16 @@
     "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {},
     // gh CLI so Claude (or you) can fork / push / open the PR
     "ghcr.io/devcontainers/features/github-cli:1": {},
+    // Rust for the btleplug BLE adapter (src/ble/adapters/btleplug, needs >= 1.85);
+    // cross targets are added by setup-toolchains.sh
+    "ghcr.io/devcontainers/features/rust:1": { "version": "1.91", "profile": "minimal" },
+    // Java binding, Maven packaging and the Android AAR scripts
+    "ghcr.io/devcontainers/features/java:1": { "version": "17", "installMaven": "true", "installGradle": "true" },
+    // Docker for manylinux wheel builds and running CI jobs locally with `gh act`
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
     // Extra system libs without a Dockerfile
     "ghcr.io/rocker-org/devcontainer-features/apt-packages:1": {
-      "packages": "libusb-1.0-0-dev,usbutils,libdbus-1-dev,libbluetooth-dev,pkg-config,clang-format,ccache"
+      "packages": "libusb-1.0-0-dev,usbutils,libdbus-1-dev,libbluetooth-dev,pkg-config,clang-format,ccache,bluez,dbus,shellcheck,zip,unzip,cppcheck"
     }
   },
 
@@ -24,19 +31,30 @@
 
   "containerEnv": {
     "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
-    "CCACHE_DIR": "/home/vscode/.ccache"
+    "CCACHE_DIR": "/home/vscode/.ccache",
+    "ANDROID_HOME": "/home/vscode/android-sdk",
+    "ANDROID_SDK_ROOT": "/home/vscode/android-sdk",
+    "ANDROID_NDK_HOME": "/home/vscode/android-sdk/ndk-current"
   },
 
   // Pass your key through if you use the API instead of `claude login` (leave unset otherwise)
   "remoteEnv": {
     "ANTHROPIC_API_KEY": "${localEnv:ANTHROPIC_API_KEY}",
-    "GH_TOKEN": "${localEnv:GH_TOKEN}"
+    "GH_TOKEN": "${localEnv:GH_TOKEN}",
+    "PATH": "${containerEnv:PATH}:/home/vscode/android-sdk/cmdline-tools/latest/bin:/home/vscode/android-sdk/platform-tools"
   },
 
   "mounts": [
     // Persist Claude Code login/settings/history across rebuilds
     "source=claude-code-config-${devcontainerId},target=/home/vscode/.claude,type=volume",
-    "source=brainflow-ccache-${devcontainerId},target=/home/vscode/.ccache,type=volume"
+    "source=brainflow-ccache-${devcontainerId},target=/home/vscode/.ccache,type=volume",
+    // Android SDK/NDK and cargo registry survive rebuilds (they are large)
+    "source=brainflow-android-sdk-${devcontainerId},target=/home/vscode/android-sdk,type=volume",
+    "source=brainflow-cargo-registry-${devcontainerId},target=/usr/local/cargo/registry,type=volume",
+    // Linux host only: talk to the host's BlueZ so the btleplug adapter can reach real BLE
+    // hardware (the container has no bluetoothd). Remove on hosts without
+    // /run/dbus/system_bus_socket (macOS, Windows), or container creation fails.
+    "source=/run/dbus/system_bus_socket,target=/run/dbus/system_bus_socket,type=bind"
   ],
 
   // Linux host only: expose the BioSemi USB2 receiver to the container.
@@ -47,7 +65,8 @@
   ],
 
   "postStartCommand": "",
-  // Fix volume ownership, then install Python test deps + the binding in editable mode
-  "postCreateCommand": "sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/.ccache && python -m pip install --upgrade pip numpy scipy pytest && python -m pip install -e python_package",
+  // Fix volume ownership, install Python test deps + the binding in editable mode, then the
+  // cross/packaging toolchains (Android SDK can be skipped with BRAINFLOW_DEVCONTAINER_SKIP_ANDROID=1)
+  "postCreateCommand": "sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/.ccache /home/vscode/android-sdk /usr/local/cargo/registry && python -m pip install --upgrade pip numpy scipy pytest && python -m pip install -e python_package && bash .devcontainer/setup-toolchains.sh",
 
 }

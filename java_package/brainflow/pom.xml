@@ -84,9 +84,9 @@
           <include>BrainFlowBluetooth.dll</include>
           <include>libBrainFlowBluetooth.so</include>
           <include>libBrainFlowBluetooth.dylib</include>
-          <include>simpleble-c.dll</include>
-          <include>libsimpleble-c.so</include>
-          <include>libsimpleble-c.dylib</include>
+          <include>brainflow_ble.dll</include>
+          <include>libbrainflow_ble.so</include>
+          <include>libbrainflow_ble.dylib</include>
           <include>libonnxruntime_arm64.dylib</include>
           <include>libonnxruntime_arm64.so</include>
           <include>libonnxruntime_x64.dylib</include>

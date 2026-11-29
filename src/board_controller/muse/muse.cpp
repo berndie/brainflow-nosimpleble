@@ -9,68 +9,67 @@
 
 #include <iostream>
 
-void adapter_on_scan_found (
-    simpleble_adapter_t adapter, simpleble_peripheral_t peripheral, void *board)
+void adapter_on_scan_found (bf_ble_adapter_t adapter, bf_ble_peripheral_t peripheral, void *board)
 {
     ((Muse *)(board))->adapter_on_scan_found (adapter, peripheral);
 }
 
-void peripheral_on_tp9 (simpleble_peripheral_t peripheral, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
+void peripheral_on_tp9 (bf_ble_peripheral_t peripheral, bf_ble_uuid_t service,
+    bf_ble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
 {
     ((Muse *)(board))->peripheral_on_eeg (peripheral, service, characteristic, data, size, 0);
 }
 
-void peripheral_on_af7 (simpleble_peripheral_t peripheral, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
+void peripheral_on_af7 (bf_ble_peripheral_t peripheral, bf_ble_uuid_t service,
+    bf_ble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
 {
     ((Muse *)(board))->peripheral_on_eeg (peripheral, service, characteristic, data, size, 1);
 }
 
-void peripheral_on_af8 (simpleble_peripheral_t peripheral, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
+void peripheral_on_af8 (bf_ble_peripheral_t peripheral, bf_ble_uuid_t service,
+    bf_ble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
 {
     ((Muse *)(board))->peripheral_on_eeg (peripheral, service, characteristic, data, size, 2);
 }
 
-void peripheral_on_tp10 (simpleble_peripheral_t peripheral, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
+void peripheral_on_tp10 (bf_ble_peripheral_t peripheral, bf_ble_uuid_t service,
+    bf_ble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
 {
     ((Muse *)(board))->peripheral_on_eeg (peripheral, service, characteristic, data, size, 3);
 }
 
-void peripheral_on_accel (simpleble_peripheral_t peripheral, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
+void peripheral_on_accel (bf_ble_peripheral_t peripheral, bf_ble_uuid_t service,
+    bf_ble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
 {
     ((Muse *)(board))->peripheral_on_accel (peripheral, service, characteristic, data, size);
 }
 
-void peripheral_on_gyro (simpleble_peripheral_t peripheral, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
+void peripheral_on_gyro (bf_ble_peripheral_t peripheral, bf_ble_uuid_t service,
+    bf_ble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
 {
     ((Muse *)(board))->peripheral_on_gyro (peripheral, service, characteristic, data, size);
 }
 
-void peripheral_on_ppg0 (simpleble_peripheral_t peripheral, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
+void peripheral_on_ppg0 (bf_ble_peripheral_t peripheral, bf_ble_uuid_t service,
+    bf_ble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
 {
     ((Muse *)(board))->peripheral_on_ppg (peripheral, service, characteristic, data, size, 0);
 }
 
-void peripheral_on_ppg1 (simpleble_peripheral_t peripheral, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
+void peripheral_on_ppg1 (bf_ble_peripheral_t peripheral, bf_ble_uuid_t service,
+    bf_ble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
 {
     ((Muse *)(board))->peripheral_on_ppg (peripheral, service, characteristic, data, size, 1);
 }
 
-void peripheral_on_ppg2 (simpleble_peripheral_t peripheral, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
+void peripheral_on_ppg2 (bf_ble_peripheral_t peripheral, bf_ble_uuid_t service,
+    bf_ble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
 {
     ((Muse *)(board))->peripheral_on_ppg (peripheral, service, characteristic, data, size, 2);
 }
 
-void peripheral_on_right_aux (simpleble_peripheral_t peripheral, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
+void peripheral_on_right_aux (bf_ble_peripheral_t peripheral, bf_ble_uuid_t service,
+    bf_ble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
 {
     ((Muse *)(board))->peripheral_on_eeg (peripheral, service, characteristic, data, size, 4);
 }
@@ -122,7 +121,7 @@ int Muse::prepare_session ()
         safe_logger (spdlog::level::err, "Failed to init dll_loader");
         return (int)BrainFlowExitCodes::GENERAL_ERROR;
     }
-    size_t adapter_count = simpleble_adapter_get_count ();
+    size_t adapter_count = ble_adapter_get_count ();
     if (adapter_count == 0)
     {
         safe_logger (spdlog::level::err, "No BLE adapters found");
@@ -131,24 +130,23 @@ int Muse::prepare_session ()
 
     safe_logger (spdlog::level::info, "found {} BLE adapter(s)", adapter_count);
 
-    muse_adapter = simpleble_adapter_get_handle (0);
+    muse_adapter = ble_adapter_get_handle (0);
     if (muse_adapter == NULL)
     {
         safe_logger (spdlog::level::err, "Adapter is NULL");
         return (int)BrainFlowExitCodes::UNABLE_TO_OPEN_PORT_ERROR;
     }
 
-    simpleble_adapter_set_callback_on_scan_found (
-        muse_adapter, ::adapter_on_scan_found, (void *)this);
+    ble_adapter_set_callback_on_scan_found (muse_adapter, ::adapter_on_scan_found, (void *)this);
 
-    if (!simpleble_adapter_is_bluetooth_enabled ())
+    if (!ble_adapter_is_bluetooth_enabled ())
     {
         safe_logger (spdlog::level::warn, "Probably bluetooth is disabled.");
         // dont throw an exception because of this
         // https://github.com/OpenBluetoothToolbox/SimpleBLE/issues/115
     }
 
-    simpleble_adapter_scan_start (muse_adapter);
+    ble_adapter_scan_start (muse_adapter);
     int res = (int)BrainFlowExitCodes::STATUS_OK;
     std::unique_lock<std::mutex> lk (m);
     auto sec = std::chrono::seconds (1);
@@ -161,14 +159,17 @@ int Muse::prepare_session ()
         safe_logger (spdlog::level::err, "Failed to find Muse Device");
         res = (int)BrainFlowExitCodes::BOARD_NOT_READY_ERROR;
     }
-    simpleble_adapter_scan_stop (muse_adapter);
-    simpleble_adapter_set_callback_on_scan_found (muse_adapter, NULL, NULL);
+    // release the driver lock before stopping the scan: a scan callback that is still running
+    // may be waiting for it, and releasing the adapter waits for running callbacks
+    lk.unlock ();
+    ble_adapter_scan_stop (muse_adapter);
+    ble_adapter_set_callback_on_scan_found (muse_adapter, NULL, NULL);
     if (res == (int)BrainFlowExitCodes::STATUS_OK)
     {
         // for safety
         for (int i = 0; i < 3; i++)
         {
-            if (simpleble_peripheral_connect (muse_peripheral) == SIMPLEBLE_SUCCESS)
+            if (ble_peripheral_connect (muse_peripheral) == BF_BLE_SUCCESS)
             {
                 safe_logger (spdlog::level::info, "Connected to Muse Device");
                 res = (int)BrainFlowExitCodes::STATUS_OK;
@@ -198,12 +199,11 @@ int Muse::prepare_session ()
 
     if (res == (int)BrainFlowExitCodes::STATUS_OK)
     {
-        size_t services_count = simpleble_peripheral_services_count (muse_peripheral);
+        size_t services_count = ble_peripheral_services_count (muse_peripheral);
         for (size_t i = 0; i < services_count; i++)
         {
-            simpleble_service_t service;
-            if (simpleble_peripheral_services_get (muse_peripheral, i, &service) !=
-                SIMPLEBLE_SUCCESS)
+            bf_ble_service_t service;
+            if (ble_peripheral_services_get (muse_peripheral, i, &service) != BF_BLE_SUCCESS)
             {
                 safe_logger (spdlog::level::err, "failed to get service");
                 res = (int)BrainFlowExitCodes::BOARD_NOT_READY_ERROR;
@@ -218,19 +218,19 @@ int Muse::prepare_session ()
                 if (strcmp (service.characteristics[j].uuid.value, MUSE_GATT_ATTR_STREAM_TOGGLE) ==
                     0)
                 {
-                    control_characteristics = std::pair<simpleble_uuid_t, simpleble_uuid_t> (
+                    control_characteristics = std::pair<bf_ble_uuid_t, bf_ble_uuid_t> (
                         service.uuid, service.characteristics[j].uuid);
                     control_characteristics_found = true;
                     safe_logger (spdlog::level::info, "found control characteristic");
                 }
                 if (strcmp (service.characteristics[j].uuid.value, MUSE_GATT_ATTR_TP9) == 0)
                 {
-                    if (simpleble_peripheral_notify (muse_peripheral, service.uuid,
+                    if (ble_peripheral_notify (muse_peripheral, service.uuid,
                             service.characteristics[j].uuid, ::peripheral_on_tp9,
-                            (void *)this) == SIMPLEBLE_SUCCESS)
+                            (void *)this) == BF_BLE_SUCCESS)
                     {
                         notified_characteristics.push_back (
-                            std::pair<simpleble_uuid_t, simpleble_uuid_t> (
+                            std::pair<bf_ble_uuid_t, bf_ble_uuid_t> (
                                 service.uuid, service.characteristics[j].uuid));
                     }
                     else
@@ -242,12 +242,12 @@ int Muse::prepare_session ()
                 }
                 if (strcmp (service.characteristics[j].uuid.value, MUSE_GATT_ATTR_TP10) == 0)
                 {
-                    if (simpleble_peripheral_notify (muse_peripheral, service.uuid,
+                    if (ble_peripheral_notify (muse_peripheral, service.uuid,
                             service.characteristics[j].uuid, ::peripheral_on_tp10,
-                            (void *)this) == SIMPLEBLE_SUCCESS)
+                            (void *)this) == BF_BLE_SUCCESS)
                     {
                         notified_characteristics.push_back (
-                            std::pair<simpleble_uuid_t, simpleble_uuid_t> (
+                            std::pair<bf_ble_uuid_t, bf_ble_uuid_t> (
                                 service.uuid, service.characteristics[j].uuid));
                     }
                     else
@@ -259,12 +259,12 @@ int Muse::prepare_session ()
                 }
                 if (strcmp (service.characteristics[j].uuid.value, MUSE_GATT_ATTR_AF7) == 0)
                 {
-                    if (simpleble_peripheral_notify (muse_peripheral, service.uuid,
+                    if (ble_peripheral_notify (muse_peripheral, service.uuid,
                             service.characteristics[j].uuid, ::peripheral_on_af7,
-                            (void *)this) == SIMPLEBLE_SUCCESS)
+                            (void *)this) == BF_BLE_SUCCESS)
                     {
                         notified_characteristics.push_back (
-                            std::pair<simpleble_uuid_t, simpleble_uuid_t> (
+                            std::pair<bf_ble_uuid_t, bf_ble_uuid_t> (
                                 service.uuid, service.characteristics[j].uuid));
                     }
                     else
@@ -276,12 +276,12 @@ int Muse::prepare_session ()
                 }
                 if (strcmp (service.characteristics[j].uuid.value, MUSE_GATT_ATTR_AF8) == 0)
                 {
-                    if (simpleble_peripheral_notify (muse_peripheral, service.uuid,
+                    if (ble_peripheral_notify (muse_peripheral, service.uuid,
                             service.characteristics[j].uuid, ::peripheral_on_af8,
-                            (void *)this) == SIMPLEBLE_SUCCESS)
+                            (void *)this) == BF_BLE_SUCCESS)
                     {
                         notified_characteristics.push_back (
-                            std::pair<simpleble_uuid_t, simpleble_uuid_t> (
+                            std::pair<bf_ble_uuid_t, bf_ble_uuid_t> (
                                 service.uuid, service.characteristics[j].uuid));
                     }
                     else
@@ -293,12 +293,12 @@ int Muse::prepare_session ()
                 }
                 if (strcmp (service.characteristics[j].uuid.value, MUSE_GATT_ATTR_RIGHTAUX) == 0)
                 {
-                    if (simpleble_peripheral_notify (muse_peripheral, service.uuid,
+                    if (ble_peripheral_notify (muse_peripheral, service.uuid,
                             service.characteristics[j].uuid, ::peripheral_on_right_aux,
-                            (void *)this) == SIMPLEBLE_SUCCESS)
+                            (void *)this) == BF_BLE_SUCCESS)
                     {
                         notified_characteristics.push_back (
-                            std::pair<simpleble_uuid_t, simpleble_uuid_t> (
+                            std::pair<bf_ble_uuid_t, bf_ble_uuid_t> (
                                 service.uuid, service.characteristics[j].uuid));
                     }
                     else
@@ -310,12 +310,12 @@ int Muse::prepare_session ()
                 }
                 if (strcmp (service.characteristics[j].uuid.value, MUSE_GATT_ATTR_GYRO) == 0)
                 {
-                    if (simpleble_peripheral_notify (muse_peripheral, service.uuid,
+                    if (ble_peripheral_notify (muse_peripheral, service.uuid,
                             service.characteristics[j].uuid, ::peripheral_on_gyro,
-                            (void *)this) == SIMPLEBLE_SUCCESS)
+                            (void *)this) == BF_BLE_SUCCESS)
                     {
                         notified_characteristics.push_back (
-                            std::pair<simpleble_uuid_t, simpleble_uuid_t> (
+                            std::pair<bf_ble_uuid_t, bf_ble_uuid_t> (
                                 service.uuid, service.characteristics[j].uuid));
                     }
                     else
@@ -328,12 +328,12 @@ int Muse::prepare_session ()
                 if (strcmp (service.characteristics[j].uuid.value, MUSE_GATT_ATTR_ACCELEROMETER) ==
                     0)
                 {
-                    if (simpleble_peripheral_notify (muse_peripheral, service.uuid,
+                    if (ble_peripheral_notify (muse_peripheral, service.uuid,
                             service.characteristics[j].uuid, ::peripheral_on_accel,
-                            (void *)this) == SIMPLEBLE_SUCCESS)
+                            (void *)this) == BF_BLE_SUCCESS)
                     {
                         notified_characteristics.push_back (
-                            std::pair<simpleble_uuid_t, simpleble_uuid_t> (
+                            std::pair<bf_ble_uuid_t, bf_ble_uuid_t> (
                                 service.uuid, service.characteristics[j].uuid));
                     }
                     else
@@ -345,12 +345,12 @@ int Muse::prepare_session ()
                 }
                 if (strcmp (service.characteristics[j].uuid.value, MUSE_GATT_ATTR_PPG0) == 0)
                 {
-                    if (simpleble_peripheral_notify (muse_peripheral, service.uuid,
+                    if (ble_peripheral_notify (muse_peripheral, service.uuid,
                             service.characteristics[j].uuid, ::peripheral_on_ppg0,
-                            (void *)this) == SIMPLEBLE_SUCCESS)
+                            (void *)this) == BF_BLE_SUCCESS)
                     {
                         notified_characteristics.push_back (
-                            std::pair<simpleble_uuid_t, simpleble_uuid_t> (
+                            std::pair<bf_ble_uuid_t, bf_ble_uuid_t> (
                                 service.uuid, service.characteristics[j].uuid));
                     }
                     else
@@ -362,12 +362,12 @@ int Muse::prepare_session ()
                 }
                 if (strcmp (service.characteristics[j].uuid.value, MUSE_GATT_ATTR_PPG1) == 0)
                 {
-                    if (simpleble_peripheral_notify (muse_peripheral, service.uuid,
+                    if (ble_peripheral_notify (muse_peripheral, service.uuid,
                             service.characteristics[j].uuid, ::peripheral_on_ppg1,
-                            (void *)this) == SIMPLEBLE_SUCCESS)
+                            (void *)this) == BF_BLE_SUCCESS)
                     {
                         notified_characteristics.push_back (
-                            std::pair<simpleble_uuid_t, simpleble_uuid_t> (
+                            std::pair<bf_ble_uuid_t, bf_ble_uuid_t> (
                                 service.uuid, service.characteristics[j].uuid));
                     }
                     else
@@ -379,12 +379,12 @@ int Muse::prepare_session ()
                 }
                 if (strcmp (service.characteristics[j].uuid.value, MUSE_GATT_ATTR_PPG2) == 0)
                 {
-                    if (simpleble_peripheral_notify (muse_peripheral, service.uuid,
+                    if (ble_peripheral_notify (muse_peripheral, service.uuid,
                             service.characteristics[j].uuid, ::peripheral_on_ppg2,
-                            (void *)this) == SIMPLEBLE_SUCCESS)
+                            (void *)this) == BF_BLE_SUCCESS)
                     {
                         notified_characteristics.push_back (
-                            std::pair<simpleble_uuid_t, simpleble_uuid_t> (
+                            std::pair<bf_ble_uuid_t, bf_ble_uuid_t> (
                                 service.uuid, service.characteristics[j].uuid));
                     }
                     else
@@ -501,7 +501,7 @@ int Muse::release_session ()
         {
             stop_stream ();
             // need to wait for notifications to stop triggered before unsubscribing, otherwise
-            // macos fails inside simpleble with timeout
+            // macos fails inside the BLE stack with timeout
 #ifdef _WIN32
             Sleep (2000);
 #else
@@ -509,8 +509,8 @@ int Muse::release_session ()
 #endif
             for (auto notified : notified_characteristics)
             {
-                if (simpleble_peripheral_unsubscribe (
-                        muse_peripheral, notified.first, notified.second) != SIMPLEBLE_SUCCESS)
+                if (ble_peripheral_unsubscribe (muse_peripheral, notified.first, notified.second) !=
+                    BF_BLE_SUCCESS)
                 {
                     safe_logger (spdlog::level::err, "failed to unsubscribe for {} {}",
                         notified.first.value, notified.second.value);
@@ -523,19 +523,19 @@ int Muse::release_session ()
     if (muse_peripheral != NULL)
     {
         bool is_connected = false;
-        if (simpleble_peripheral_is_connected (muse_peripheral, &is_connected) == SIMPLEBLE_SUCCESS)
+        if (ble_peripheral_is_connected (muse_peripheral, &is_connected) == BF_BLE_SUCCESS)
         {
             if (is_connected)
             {
-                simpleble_peripheral_disconnect (muse_peripheral);
+                ble_peripheral_disconnect (muse_peripheral);
             }
         }
-        simpleble_peripheral_release_handle (muse_peripheral);
+        ble_peripheral_release_handle (muse_peripheral);
         muse_peripheral = NULL;
     }
     if (muse_adapter != NULL)
     {
-        simpleble_adapter_release_handle (muse_adapter);
+        ble_adapter_release_handle (muse_adapter);
         muse_adapter = NULL;
     }
 
@@ -585,8 +585,8 @@ int Muse::config_board (std::string config)
         command[i + 1] = uint8_t (config[i]);
     }
     command[len + 1] = 10;
-    if (simpleble_peripheral_write_command (muse_peripheral, control_characteristics.first,
-            control_characteristics.second, command, len + 2) != SIMPLEBLE_SUCCESS)
+    if (ble_peripheral_write_command (muse_peripheral, control_characteristics.first,
+            control_characteristics.second, command, len + 2) != BF_BLE_SUCCESS)
     {
         safe_logger (spdlog::level::err, "failed to send command {} to device", config.c_str ());
         return (int)BrainFlowExitCodes::BOARD_WRITE_ERROR;
@@ -594,10 +594,10 @@ int Muse::config_board (std::string config)
     return (int)BrainFlowExitCodes::STATUS_OK;
 }
 
-void Muse::adapter_on_scan_found (simpleble_adapter_t adapter, simpleble_peripheral_t peripheral)
+void Muse::adapter_on_scan_found (bf_ble_adapter_t adapter, bf_ble_peripheral_t peripheral)
 {
-    char *peripheral_identified = simpleble_peripheral_identifier (peripheral);
-    char *peripheral_address = simpleble_peripheral_address (peripheral);
+    char *peripheral_identified = ble_peripheral_identifier (peripheral);
+    char *peripheral_address = ble_peripheral_address (peripheral);
     bool found = false;
     if (!params.mac_address.empty ())
     {
@@ -625,9 +625,9 @@ void Muse::adapter_on_scan_found (simpleble_adapter_t adapter, simpleble_periphe
     }
 
     safe_logger (spdlog::level::trace, "address {}", peripheral_address);
-    simpleble_free (peripheral_address);
+    ble_free (peripheral_address);
     safe_logger (spdlog::level::trace, "identifier {}", peripheral_identified);
-    simpleble_free (peripheral_identified);
+    ble_free (peripheral_identified);
 
     if (found)
     {
@@ -639,12 +639,12 @@ void Muse::adapter_on_scan_found (simpleble_adapter_t adapter, simpleble_periphe
     }
     else
     {
-        simpleble_peripheral_release_handle (peripheral);
+        ble_peripheral_release_handle (peripheral);
     }
 }
 
-void Muse::peripheral_on_eeg (simpleble_peripheral_t peripheral, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, const uint8_t *data, size_t size, size_t channel_num)
+void Muse::peripheral_on_eeg (bf_ble_peripheral_t peripheral, bf_ble_uuid_t service,
+    bf_ble_uuid_t characteristic, const uint8_t *data, size_t size, size_t channel_num)
 {
     std::lock_guard<std::mutex> callback_guard (callback_lock);
     if (size != 20)
@@ -726,8 +726,8 @@ void Muse::peripheral_on_eeg (simpleble_peripheral_t peripheral, simpleble_uuid_
     }
 }
 
-void Muse::peripheral_on_accel (simpleble_peripheral_t peripheral, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, const uint8_t *data, size_t size)
+void Muse::peripheral_on_accel (bf_ble_peripheral_t peripheral, bf_ble_uuid_t service,
+    bf_ble_uuid_t characteristic, const uint8_t *data, size_t size)
 {
     std::lock_guard<std::mutex> callback_guard (callback_lock);
     if (size != 20)
@@ -747,8 +747,8 @@ void Muse::peripheral_on_accel (simpleble_peripheral_t peripheral, simpleble_uui
     }
 }
 
-void Muse::peripheral_on_gyro (simpleble_peripheral_t peripheral, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, const uint8_t *data, size_t size)
+void Muse::peripheral_on_gyro (bf_ble_peripheral_t peripheral, bf_ble_uuid_t service,
+    bf_ble_uuid_t characteristic, const uint8_t *data, size_t size)
 {
     std::lock_guard<std::mutex> callback_guard (callback_lock);
     if (size != 20)
@@ -789,8 +789,8 @@ void Muse::peripheral_on_gyro (simpleble_peripheral_t peripheral, simpleble_uuid
     last_aux_timestamp = current_timestamp;
 }
 
-void Muse::peripheral_on_ppg (simpleble_peripheral_t peripheral, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, const uint8_t *data, size_t size, size_t ppg_num)
+void Muse::peripheral_on_ppg (bf_ble_peripheral_t peripheral, bf_ble_uuid_t service,
+    bf_ble_uuid_t characteristic, const uint8_t *data, size_t size, size_t ppg_num)
 {
     std::lock_guard<std::mutex> callback_guard (callback_lock);
     if (size != 20)

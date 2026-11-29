@@ -23,8 +23,8 @@ public:
     int config_board (std::string config, std::string &response) override;
     int config_board (std::string config);
 
-    void adapter_1_on_scan_found (simpleble_adapter_t adapter, simpleble_peripheral_t peripheral);
-    void read_data (simpleble_uuid_t service, simpleble_uuid_t characteristic, const uint8_t *data,
+    void adapter_1_on_scan_found (bf_ble_adapter_t adapter, bf_ble_peripheral_t peripheral);
+    void read_data (bf_ble_uuid_t service, bf_ble_uuid_t characteristic, const uint8_t *data,
         size_t size, int channel_num);
     void set_eeg_config (int internal_gain, int external_gain, int reference_voltage);
 
@@ -56,12 +56,12 @@ public:
 
 
 protected:
-    volatile simpleble_adapter_t brainalive_adapter;
-    volatile simpleble_peripheral_t brainalive_peripheral;
+    volatile bf_ble_adapter_t brainalive_adapter;
+    volatile bf_ble_peripheral_t brainalive_peripheral;
     bool initialized;
     bool is_streaming;
     std::mutex m;
     std::condition_variable cv;
-    std::pair<simpleble_uuid_t, simpleble_uuid_t> notified_characteristics;
-    std::pair<simpleble_uuid_t, simpleble_uuid_t> write_characteristics;
+    std::pair<bf_ble_uuid_t, bf_ble_uuid_t> notified_characteristics;
+    std::pair<bf_ble_uuid_t, bf_ble_uuid_t> write_characteristics;
 };

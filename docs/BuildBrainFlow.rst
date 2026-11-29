@@ -234,6 +234,8 @@ If your devices uses TCP/IP to send data, you need to run docker container with 
 Compilation of Core Module and C++ Binding
 -------------------------------------------
 
+BLE support (:code:`-DBUILD_BLE=ON`) additionally needs a Rust toolchain (cargo, Rust 1.85 or newer, `rustup <https://rustup.rs>`_). It builds the btleplug-based BLE adapter :code:`brainflow_ble`, which BrainFlow loads at runtime next to :code:`BoardController`. See :code:`src/ble/README.md` for the BLE port and adapter design.
+
 Windows
 ~~~~~~~~
 
@@ -316,7 +318,7 @@ Prebuilt libraries inside *brainflow-android.aar* are compiled using:
 - Android NDK 25.1.8937393
 - *-DANDROID_NATIVE_API_LEVEL=android-31*
 
-Prebuilt Android libraries require API 31 or newer. BLE support is always enabled for Android builds and the SimpleBLE bridge is packaged into the AAR.
+Prebuilt Android libraries require API 31 or newer. BLE support is always enabled for Android builds. The btleplug BLE adapter is linked into BoardController; Android BLE is not functional yet in this fork (see :code:`src/ble/README.md`).
 
 .. compound::
     

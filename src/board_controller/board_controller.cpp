@@ -60,7 +60,7 @@
 #include "unicorn_board.h"
 
 #if defined(__ANDROID__) && defined(BRAINFLOW_BUILD_BLE)
-#include "simplecble/android.h"
+#include "ble_port.h"
 #endif
 
 using json = nlohmann::json;
@@ -524,7 +524,11 @@ int java_set_jnienv (JNIEnv *java_jnienv)
         JavaVM *java_vm = NULL;
         if ((java_jnienv->GetJavaVM (&java_vm) == JNI_OK) && (java_vm != NULL))
         {
-            simpleble_android_set_jvm (java_vm);
+            const BlePortApi *ble_api = ble_port::get ();
+            if ((ble_api == NULL) || (ble_api->android_set_jvm (java_vm) != BF_BLE_SUCCESS))
+            {
+                Board::board_logger->error ("failed to hand the JavaVM to the BLE adapter");
+            }
         }
     }
 #endif

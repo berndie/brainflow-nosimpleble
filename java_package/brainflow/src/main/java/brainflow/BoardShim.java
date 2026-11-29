@@ -131,7 +131,7 @@ public class BoardShim
             JarHelper.unpack_from_jar ("Unicorn.dll");
             JarHelper.unpack_from_jar ("gForceSDKWrapper.dll");
             JarHelper.unpack_from_jar ("gforce64.dll");
-            JarHelper.unpack_from_jar ("simpleble-c.dll");
+            JarHelper.unpack_from_jar ("brainflow_ble.dll");
             JarHelper.unpack_from_jar ("MuseLib.dll");
             JarHelper.unpack_from_jar ("BrainBitLib.dll");
             JarHelper.unpack_from_jar ("GanglionLib.dll");
@@ -142,7 +142,7 @@ public class BoardShim
             lib_name = "libBoardController.dylib";
             JarHelper.unpack_from_jar ("libGanglionLib.dylib");
             JarHelper.unpack_from_jar ("libneurosdk-shared.dylib");
-            JarHelper.unpack_from_jar ("libsimpleble-c.dylib");
+            JarHelper.unpack_from_jar ("libbrainflow_ble.dylib");
             JarHelper.unpack_from_jar ("libMuseLib.dylib");
             JarHelper.unpack_from_jar ("libBrainBitLib.dylib");
             JarHelper.unpack_from_jar ("libBrainFlowBluetooth.dylib");
@@ -150,7 +150,7 @@ public class BoardShim
         {
             JarHelper.unpack_from_jar ("libunicorn.so");
             JarHelper.unpack_from_jar ("libGanglionLib.so");
-            JarHelper.unpack_from_jar ("libsimpleble-c.so");
+            JarHelper.unpack_from_jar ("libbrainflow_ble.so");
             JarHelper.unpack_from_jar ("libMuseLib.so");
             JarHelper.unpack_from_jar ("libBrainFlowBluetooth.so");
             JarHelper.unpack_from_jar ("libBrainBitLib.so");
@@ -160,13 +160,7 @@ public class BoardShim
         if (is_os_android)
         {
             // Android native libraries are loaded from the app or BrainFlow AAR.
-            try
-            {
-                System.loadLibrary ("simpleble-c");
-            } catch (UnsatisfiedLinkError e)
-            {
-                // Android packages built without BLE do not ship SimpleBLE.
-            }
+            // The BLE adapter is linked statically into BoardController on Android.
             lib_name = "BoardController"; // no lib prefix and no extension for android
         } else
         {

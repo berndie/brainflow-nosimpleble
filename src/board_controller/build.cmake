@@ -76,6 +76,7 @@ SET (BOARD_CONTROLLER_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/ant_neuro/ant_neuro.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/enophone/enophone.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/ble_lib_board.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/ble_port.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/muse/muse.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/muse/muse_athena.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/brainalive/brainalive.cpp
@@ -113,9 +114,7 @@ if (BUILD_BLUETOOTH)
     include (${CMAKE_CURRENT_SOURCE_DIR}/src/utils/bluetooth/build.cmake)
 endif (BUILD_BLUETOOTH)
 
-if (BUILD_BLE)
-    add_subdirectory (${CMAKE_CURRENT_SOURCE_DIR}/third_party/SimpleBLE/simplecble)
-endif (BUILD_BLE)
+include (${CMAKE_CURRENT_SOURCE_DIR}/src/ble/build.cmake)
 
 add_library (
     ${BOARD_CONTROLLER_NAME} ${BRAINFLOW_CORE_LIBRARY_TYPE}
@@ -147,7 +146,7 @@ target_include_directories (
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/ant_neuro
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/ant_neuro/inc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/enophone/inc
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/SimpleBLE/simplecble/include
+    ${BRAINFLOW_BLE_INCLUDE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/brainalive/inc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/mentalab/inc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/emotibit/inc
@@ -164,17 +163,15 @@ target_compile_definitions(${BOARD_CONTROLLER_NAME} PRIVATE NOMINMAX BRAINFLOW_V
 
 if (BUILD_BLE)
     target_compile_definitions (${BOARD_CONTROLLER_NAME} PRIVATE BRAINFLOW_BUILD_BLE)
-    if (ANDROID)
-        target_compile_definitions (${BOARD_CONTROLLER_NAME} PRIVATE STATIC_SIMPLEBLE)
-        target_include_directories (
-            ${BOARD_CONTROLLER_NAME} PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}/third_party/SimpleBLE/simpleble/include
-            ${CMAKE_BINARY_DIR}/simpleble/export
-            ${CMAKE_BINARY_DIR}/third_party/SimpleBLE/simplecble/export
-        )
-        add_dependencies (${BOARD_CONTROLLER_NAME} simplecble)
-        target_link_libraries (${BOARD_CONTROLLER_NAME} PRIVATE "$<TARGET_FILE:simplecble>")
-    endif (ANDROID)
+    add_dependencies (${BOARD_CONTROLLER_NAME} brainflow_ble_btleplug)
+    if (BRAINFLOW_BLE_STATIC)
+        # TODO(android, ios): unverified; see src/ble/README.md "Platform status".
+        target_compile_definitions (${BOARD_CONTROLLER_NAME} PRIVATE STATIC_BRAINFLOW_BLE BRAINFLOW_BLE_STATIC)
+        target_link_libraries (${BOARD_CONTROLLER_NAME} PRIVATE "${BRAINFLOW_BLE_ARTIFACT}")
+        if (APPLE)
+            target_link_libraries (${BOARD_CONTROLLER_NAME} PRIVATE "-framework CoreBluetooth" "-framework Foundation")
+        endif (APPLE)
+    endif (BRAINFLOW_BLE_STATIC)
 endif (BUILD_BLE)
 
 set_target_properties (${BOARD_CONTROLLER_NAME}
@@ -250,11 +247,6 @@ if (ANDROID)
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_SOURCE_DIR}/tools/jniLibs/${ANDROID_ABI}"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/compiled/${BOARD_CONTROLLER_COMPILED_NAME}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/jniLibs/${ANDROID_ABI}/${BOARD_CONTROLLER_COMPILED_NAME}"
     )
-    if (BUILD_BLE)
-        add_custom_command (TARGET ${BOARD_CONTROLLER_NAME} POST_BUILD
-            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:simplecble>" "${CMAKE_CURRENT_SOURCE_DIR}/tools/jniLibs/${ANDROID_ABI}/$<TARGET_FILE_NAME:simplecble>"
-        )
-    endif (BUILD_BLE)
     if (LibFTDI1_FOUND)
         add_custom_command (TARGET ${BOARD_CONTROLLER_NAME} POST_BUILD
             COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_SOURCE_DIR}/java_package/android/src/main/libs/${ANDROID_ABI}/"

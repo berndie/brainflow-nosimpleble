@@ -12,24 +12,24 @@
 #define AAVAA3_NOTIFY_CHAR "6e400003-c352-11e5-953d-0002a5d5c51b"
 
 
-void aavaa_adapter_1_on_scan_start (simpleble_adapter_t adapter, void *board)
+void aavaa_adapter_1_on_scan_start (bf_ble_adapter_t adapter, void *board)
 {
     ((AAVAAv3 *)(board))->adapter_1_on_scan_start (adapter);
 }
 
-void aavaa_adapter_1_on_scan_stop (simpleble_adapter_t adapter, void *board)
+void aavaa_adapter_1_on_scan_stop (bf_ble_adapter_t adapter, void *board)
 {
     ((AAVAAv3 *)(board))->adapter_1_on_scan_stop (adapter);
 }
 
 void aavaa_adapter_1_on_scan_found (
-    simpleble_adapter_t adapter, simpleble_peripheral_t peripheral, void *board)
+    bf_ble_adapter_t adapter, bf_ble_peripheral_t peripheral, void *board)
 {
     ((AAVAAv3 *)(board))->adapter_1_on_scan_found (adapter, peripheral);
 }
 
-void aavaa_read_notifications (simpleble_peripheral_t handle, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
+void aavaa_read_notifications (bf_ble_peripheral_t handle, bf_ble_uuid_t service,
+    bf_ble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
 {
     ((AAVAAv3 *)(board))->read_data (service, characteristic, data, size);
 }
@@ -68,25 +68,25 @@ int AAVAAv3::prepare_session ()
         safe_logger (spdlog::level::err, "Failed to init dll_loader");
         return (int)BrainFlowExitCodes::GENERAL_ERROR;
     }
-    size_t adapter_count = simpleble_adapter_get_count ();
+    size_t adapter_count = ble_adapter_get_count ();
     if (adapter_count == 0)
     {
         safe_logger (spdlog::level::err, "No BLE adapters found");
         return (int)BrainFlowExitCodes::UNABLE_TO_OPEN_PORT_ERROR;
     }
 
-    aavaa_adapter = simpleble_adapter_get_handle (0);
+    aavaa_adapter = ble_adapter_get_handle (0);
     if (aavaa_adapter == NULL)
     {
         safe_logger (spdlog::level::err, "Adapter is NULL");
         return (int)BrainFlowExitCodes::UNABLE_TO_OPEN_PORT_ERROR;
     }
 
-    simpleble_adapter_set_callback_on_scan_start (
+    ble_adapter_set_callback_on_scan_start (
         aavaa_adapter, ::aavaa_adapter_1_on_scan_start, (void *)this);
-    simpleble_adapter_set_callback_on_scan_stop (
+    ble_adapter_set_callback_on_scan_stop (
         aavaa_adapter, ::aavaa_adapter_1_on_scan_stop, (void *)this);
-    simpleble_adapter_set_callback_on_scan_found (
+    ble_adapter_set_callback_on_scan_found (
         aavaa_adapter, ::aavaa_adapter_1_on_scan_found, (void *)this);
 
 #ifdef _WIN32
@@ -95,14 +95,14 @@ int AAVAAv3::prepare_session ()
     sleep (1);
 #endif
 
-    if (!simpleble_adapter_is_bluetooth_enabled ())
+    if (!ble_adapter_is_bluetooth_enabled ())
     {
         safe_logger (spdlog::level::warn, "Probably bluetooth is disabled.");
         // dont throw an exception because of this
         // https://github.com/OpenBluetoothToolbox/SimpleBLE/issues/115
     }
 
-    simpleble_adapter_scan_start (aavaa_adapter);
+    ble_adapter_scan_start (aavaa_adapter);
     int res = (int)BrainFlowExitCodes::STATUS_OK;
     std::unique_lock<std::mutex> lk (m);
     auto sec = std::chrono::seconds (1);
@@ -115,7 +115,10 @@ int AAVAAv3::prepare_session ()
         safe_logger (spdlog::level::err, "Failed to find AAVAAv3 Device");
         res = (int)BrainFlowExitCodes::BOARD_NOT_READY_ERROR;
     }
-    simpleble_adapter_scan_stop (aavaa_adapter);
+    // release the driver lock before stopping the scan: a scan callback that is still running
+    // may be waiting for it, and releasing the adapter waits for running callbacks
+    lk.unlock ();
+    ble_adapter_scan_stop (aavaa_adapter);
     if (res == (int)BrainFlowExitCodes::STATUS_OK)
     {
 #ifdef _WIN32
@@ -126,7 +129,7 @@ int AAVAAv3::prepare_session ()
         // for safety
         for (int i = 0; i < 3; i++)
         {
-            if (simpleble_peripheral_connect (aavaa_peripheral) == SIMPLEBLE_SUCCESS)
+            if (ble_peripheral_connect (aavaa_peripheral) == BF_BLE_SUCCESS)
             {
                 safe_logger (spdlog::level::info, "Connected to AAVAAv3 Device");
                 res = (int)BrainFlowExitCodes::STATUS_OK;
@@ -156,12 +159,11 @@ int AAVAAv3::prepare_session ()
 
     if (res == (int)BrainFlowExitCodes::STATUS_OK)
     {
-        size_t services_count = simpleble_peripheral_services_count (aavaa_peripheral);
+        size_t services_count = ble_peripheral_services_count (aavaa_peripheral);
         for (size_t i = 0; i < services_count; i++)
         {
-            simpleble_service_t service;
-            if (simpleble_peripheral_services_get (aavaa_peripheral, i, &service) !=
-                SIMPLEBLE_SUCCESS)
+            bf_ble_service_t service;
+            if (ble_peripheral_services_get (aavaa_peripheral, i, &service) != BF_BLE_SUCCESS)
             {
                 safe_logger (spdlog::level::err, "failed to get service");
                 res = (int)BrainFlowExitCodes::BOARD_NOT_READY_ERROR;
@@ -176,18 +178,18 @@ int AAVAAv3::prepare_session ()
                 if (strcmp (service.characteristics[j].uuid.value,
                         AAVAA3_WRITE_CHAR) == 0) // Write Characteristics
                 {
-                    write_characteristics = std::pair<simpleble_uuid_t, simpleble_uuid_t> (
+                    write_characteristics = std::pair<bf_ble_uuid_t, bf_ble_uuid_t> (
                         service.uuid, service.characteristics[j].uuid);
                     num_chars_found++;
                 }
                 if (strcmp (service.characteristics[j].uuid.value,
                         AAVAA3_NOTIFY_CHAR) == 0) // Notification Characteristics
                 {
-                    if (simpleble_peripheral_notify (aavaa_peripheral, service.uuid,
+                    if (ble_peripheral_notify (aavaa_peripheral, service.uuid,
                             service.characteristics[j].uuid, ::aavaa_read_notifications,
-                            (void *)this) == SIMPLEBLE_SUCCESS)
+                            (void *)this) == BF_BLE_SUCCESS)
                     {
-                        notified_characteristics = std::pair<simpleble_uuid_t, simpleble_uuid_t> (
+                        notified_characteristics = std::pair<bf_ble_uuid_t, bf_ble_uuid_t> (
                             service.uuid, service.characteristics[j].uuid);
                         num_chars_found++;
                     }
@@ -265,14 +267,14 @@ int AAVAAv3::release_session ()
         {
             stop_stream ();
             // need to wait for notifications to stop triggered before unsubscribing, otherwise
-            // macos fails inside simpleble with timeout
+            // macos fails inside the BLE stack with timeout
 #ifdef _WIN32
             Sleep (1000);
 #else
             sleep (1);
 #endif
-            if (simpleble_peripheral_unsubscribe (aavaa_peripheral, notified_characteristics.first,
-                    notified_characteristics.second) != SIMPLEBLE_SUCCESS)
+            if (ble_peripheral_unsubscribe (aavaa_peripheral, notified_characteristics.first,
+                    notified_characteristics.second) != BF_BLE_SUCCESS)
             {
                 safe_logger (spdlog::level::err, "failed to unsubscribe for {} {}",
                     notified_characteristics.first.value, notified_characteristics.second.value);
@@ -291,21 +293,20 @@ int AAVAAv3::release_session ()
     {
         safe_logger (spdlog::level::info, "peripheral is not NULL.");
         bool is_connected = false;
-        if (simpleble_peripheral_is_connected (aavaa_peripheral, &is_connected) ==
-            SIMPLEBLE_SUCCESS)
+        if (ble_peripheral_is_connected (aavaa_peripheral, &is_connected) == BF_BLE_SUCCESS)
         {
             if (is_connected)
             {
-                simpleble_peripheral_disconnect (aavaa_peripheral);
+                ble_peripheral_disconnect (aavaa_peripheral);
             }
         }
-        simpleble_peripheral_release_handle (aavaa_peripheral);
+        ble_peripheral_release_handle (aavaa_peripheral);
         aavaa_peripheral = NULL;
     }
     if (aavaa_adapter != NULL)
     {
         safe_logger (spdlog::level::info, "adapter is not NULL.");
-        simpleble_adapter_release_handle (aavaa_adapter);
+        ble_adapter_release_handle (aavaa_adapter);
         aavaa_adapter = NULL;
     }
     safe_logger (spdlog::level::trace, "released successfully.");
@@ -392,8 +393,8 @@ int AAVAAv3::send_command (std::string config)
     }
     uint8_t *command = new uint8_t[config.size ()];
     memcpy (command, config.c_str (), config.size ());
-    if (simpleble_peripheral_write_command (aavaa_peripheral, write_characteristics.first,
-            write_characteristics.second, command, config.size ()) != SIMPLEBLE_SUCCESS)
+    if (ble_peripheral_write_command (aavaa_peripheral, write_characteristics.first,
+            write_characteristics.second, command, config.size ()) != BF_BLE_SUCCESS)
     {
         safe_logger (spdlog::level::err, "failed to send command {} to device", config.c_str ());
         delete[] command;
@@ -408,21 +409,20 @@ int AAVAAv3::send_command (std::string config)
     return (int)BrainFlowExitCodes::STATUS_OK;
 }
 
-void AAVAAv3::adapter_1_on_scan_start (simpleble_adapter_t adapter)
+void AAVAAv3::adapter_1_on_scan_start (bf_ble_adapter_t adapter)
 {
     safe_logger (spdlog::level::trace, "Scan started");
 }
 
-void AAVAAv3::adapter_1_on_scan_stop (simpleble_adapter_t adapter)
+void AAVAAv3::adapter_1_on_scan_stop (bf_ble_adapter_t adapter)
 {
     safe_logger (spdlog::level::trace, "Scan stopped");
 }
 
-void AAVAAv3::adapter_1_on_scan_found (
-    simpleble_adapter_t adapter, simpleble_peripheral_t peripheral)
+void AAVAAv3::adapter_1_on_scan_found (bf_ble_adapter_t adapter, bf_ble_peripheral_t peripheral)
 {
-    char *peripheral_identified = simpleble_peripheral_identifier (peripheral);
-    char *peripheral_address = simpleble_peripheral_address (peripheral);
+    char *peripheral_identified = ble_peripheral_identifier (peripheral);
+    char *peripheral_address = ble_peripheral_address (peripheral);
     bool found = false;
     if (!params.mac_address.empty ())
     {
@@ -450,9 +450,9 @@ void AAVAAv3::adapter_1_on_scan_found (
     }
 
     safe_logger (spdlog::level::trace, "address {}", peripheral_address);
-    simpleble_free (peripheral_address);
+    ble_free (peripheral_address);
     safe_logger (spdlog::level::trace, "identifier {}", peripheral_identified);
-    simpleble_free (peripheral_identified);
+    ble_free (peripheral_identified);
 
     if (found)
     {
@@ -464,12 +464,12 @@ void AAVAAv3::adapter_1_on_scan_found (
     }
     else
     {
-        simpleble_peripheral_release_handle (peripheral);
+        ble_peripheral_release_handle (peripheral);
     }
 }
 
 void AAVAAv3::read_data (
-    simpleble_uuid_t service, simpleble_uuid_t characteristic, const uint8_t *data, size_t size)
+    bf_ble_uuid_t service, bf_ble_uuid_t characteristic, const uint8_t *data, size_t size)
 {
     safe_logger (spdlog::level::trace, "received {} number of bytes", size);
 

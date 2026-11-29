@@ -13,14 +13,13 @@
 
 
 static void brainalive_adapter_1_on_scan_found (
-    simpleble_adapter_t adapter, simpleble_peripheral_t peripheral, void *board)
+    bf_ble_adapter_t adapter, bf_ble_peripheral_t peripheral, void *board)
 {
     ((BrainAlive *)(board))->adapter_1_on_scan_found (adapter, peripheral);
 }
 
-static void brainalive_read_notifications (simpleble_peripheral_t peripheral,
-    simpleble_uuid_t service, simpleble_uuid_t characteristic, const uint8_t *data, size_t size,
-    void *board)
+static void brainalive_read_notifications (bf_ble_peripheral_t peripheral, bf_ble_uuid_t service,
+    bf_ble_uuid_t characteristic, const uint8_t *data, size_t size, void *board)
 {
     if ((size == BrainAlive::brainalive_handshaking_packet_size) && (data[0] == START_BYTE) &&
         (data[size - 1] == STOP_BYTE) && (data[2] == BrainAlive::brainalive_handshaking_command))
@@ -66,31 +65,31 @@ int BrainAlive::prepare_session ()
         safe_logger (spdlog::level::err, "Failed to init dll_loader");
         return (int)BrainFlowExitCodes::GENERAL_ERROR;
     }
-    size_t adapter_count = simpleble_adapter_get_count ();
+    size_t adapter_count = ble_adapter_get_count ();
     if (adapter_count == 0)
     {
         safe_logger (spdlog::level::err, "No BLE adapters found");
         return (int)BrainFlowExitCodes::UNABLE_TO_OPEN_PORT_ERROR;
     }
 
-    brainalive_adapter = simpleble_adapter_get_handle (0);
+    brainalive_adapter = ble_adapter_get_handle (0);
     if (brainalive_adapter == NULL)
     {
         safe_logger (spdlog::level::err, "Adapter is NULL");
         return (int)BrainFlowExitCodes::UNABLE_TO_OPEN_PORT_ERROR;
     }
 
-    simpleble_adapter_set_callback_on_scan_found (
+    ble_adapter_set_callback_on_scan_found (
         brainalive_adapter, ::brainalive_adapter_1_on_scan_found, (void *)this);
 
-    if (!simpleble_adapter_is_bluetooth_enabled ())
+    if (!ble_adapter_is_bluetooth_enabled ())
     {
         safe_logger (spdlog::level::warn, "Probably bluetooth is disabled.");
         // dont throw an exception because of this
         // https://github.com/OpenBluetoothToolbox/SimpleBLE/issues/115
     }
 
-    simpleble_adapter_scan_start (brainalive_adapter);
+    ble_adapter_scan_start (brainalive_adapter);
     int res = (int)BrainFlowExitCodes::STATUS_OK;
     std::unique_lock<std::mutex> lk (m);
     auto sec = std::chrono::seconds (1);
@@ -105,13 +104,13 @@ int BrainAlive::prepare_session ()
         res = (int)BrainFlowExitCodes::BOARD_NOT_READY_ERROR;
     }
     lk.unlock ();
-    simpleble_adapter_scan_stop (brainalive_adapter);
+    ble_adapter_scan_stop (brainalive_adapter);
     if (res == (int)BrainFlowExitCodes::STATUS_OK)
     {
         // for safety
         for (int i = 0; i < 3; i++)
         {
-            if (simpleble_peripheral_connect (brainalive_peripheral) == SIMPLEBLE_SUCCESS)
+            if (ble_peripheral_connect (brainalive_peripheral) == BF_BLE_SUCCESS)
             {
                 safe_logger (spdlog::level::info, "Connected to BrainAlive Device");
                 res = (int)BrainFlowExitCodes::STATUS_OK;
@@ -143,12 +142,11 @@ int BrainAlive::prepare_session ()
 
     if (res == (int)BrainFlowExitCodes::STATUS_OK)
     {
-        size_t services_count = simpleble_peripheral_services_count (brainalive_peripheral);
+        size_t services_count = ble_peripheral_services_count (brainalive_peripheral);
         for (size_t i = 0; i < services_count; i++)
         {
-            simpleble_service_t service;
-            if (simpleble_peripheral_services_get (brainalive_peripheral, i, &service) !=
-                SIMPLEBLE_SUCCESS)
+            bf_ble_service_t service;
+            if (ble_peripheral_services_get (brainalive_peripheral, i, &service) != BF_BLE_SUCCESS)
             {
                 safe_logger (spdlog::level::err, "failed to get service");
                 res = (int)BrainFlowExitCodes::BOARD_NOT_READY_ERROR;
@@ -163,7 +161,7 @@ int BrainAlive::prepare_session ()
                 if (strcmp (service.characteristics[j].uuid.value,
                         BRAINALIVE_WRITE_CHAR) == 0) // Write Characteristics
                 {
-                    write_characteristics = std::pair<simpleble_uuid_t, simpleble_uuid_t> (
+                    write_characteristics = std::pair<bf_ble_uuid_t, bf_ble_uuid_t> (
                         service.uuid, service.characteristics[j].uuid);
                     control_characteristics_found = true;
                     safe_logger (spdlog::level::info, "found control characteristic");
@@ -171,12 +169,12 @@ int BrainAlive::prepare_session ()
                 if (strcmp (service.characteristics[j].uuid.value,
                         BRAINALIVE_NOTIFY_CHAR) == 0) // Notification Characteristics
                 {
-                    if (simpleble_peripheral_notify (brainalive_peripheral, service.uuid,
+                    if (ble_peripheral_notify (brainalive_peripheral, service.uuid,
                             service.characteristics[j].uuid, ::brainalive_read_notifications,
-                            (void *)this) == SIMPLEBLE_SUCCESS)
+                            (void *)this) == BF_BLE_SUCCESS)
                     {
 
-                        notified_characteristics = std::pair<simpleble_uuid_t, simpleble_uuid_t> (
+                        notified_characteristics = std::pair<bf_ble_uuid_t, bf_ble_uuid_t> (
                             service.uuid, service.characteristics[j].uuid);
                     }
                     else
@@ -265,15 +263,14 @@ int BrainAlive::release_session ()
         {
             stop_stream ();
             // need to wait for notifications to stop triggered before unsubscribing, otherwise
-            // macos fails inside simpleble with timeout
+            // macos fails inside the BLE stack with timeout
 #ifdef _WIN32
             Sleep (2000);
 #else
             sleep (2);
 #endif
-            if (simpleble_peripheral_unsubscribe (brainalive_peripheral,
-                    notified_characteristics.first,
-                    notified_characteristics.second) != SIMPLEBLE_SUCCESS)
+            if (ble_peripheral_unsubscribe (brainalive_peripheral, notified_characteristics.first,
+                    notified_characteristics.second) != BF_BLE_SUCCESS)
             {
                 safe_logger (spdlog::level::err, "failed to unsubscribe for {} {}",
                     notified_characteristics.first.value, notified_characteristics.second.value);
@@ -289,20 +286,19 @@ int BrainAlive::release_session ()
     if (brainalive_peripheral != NULL)
     {
         bool is_connected = false;
-        if (simpleble_peripheral_is_connected (brainalive_peripheral, &is_connected) ==
-            SIMPLEBLE_SUCCESS)
+        if (ble_peripheral_is_connected (brainalive_peripheral, &is_connected) == BF_BLE_SUCCESS)
         {
             if (is_connected)
             {
-                simpleble_peripheral_disconnect (brainalive_peripheral);
+                ble_peripheral_disconnect (brainalive_peripheral);
             }
         }
-        simpleble_peripheral_release_handle (brainalive_peripheral);
+        ble_peripheral_release_handle (brainalive_peripheral);
         brainalive_peripheral = NULL;
     }
     if (brainalive_adapter != NULL)
     {
-        simpleble_adapter_release_handle (brainalive_adapter);
+        ble_adapter_release_handle (brainalive_adapter);
         brainalive_adapter = NULL;
     }
     set_eeg_config (0, 0, 0);
@@ -345,9 +341,8 @@ int BrainAlive::config_board (std::string config)
             static_cast<unsigned char> (std::stoul (byte_string, nullptr, 16)); // Convert to byte
     }
 
-    if (simpleble_peripheral_write_command (brainalive_peripheral, write_characteristics.first,
-            write_characteristics.second, byte_array.data (),
-            byte_array.size ()) != SIMPLEBLE_SUCCESS)
+    if (ble_peripheral_write_command (brainalive_peripheral, write_characteristics.first,
+            write_characteristics.second, byte_array.data (), byte_array.size ()) != BF_BLE_SUCCESS)
     {
         safe_logger (spdlog::level::err, "failed to send command {} to device", config.c_str ());
         return (int)BrainFlowExitCodes::BOARD_WRITE_ERROR;
@@ -355,11 +350,10 @@ int BrainAlive::config_board (std::string config)
     return (int)BrainFlowExitCodes::STATUS_OK;
 }
 
-void BrainAlive::adapter_1_on_scan_found (
-    simpleble_adapter_t adapter, simpleble_peripheral_t peripheral)
+void BrainAlive::adapter_1_on_scan_found (bf_ble_adapter_t adapter, bf_ble_peripheral_t peripheral)
 {
-    char *peripheral_identified = simpleble_peripheral_identifier (peripheral);
-    char *peripheral_address = simpleble_peripheral_address (peripheral);
+    char *peripheral_identified = ble_peripheral_identifier (peripheral);
+    char *peripheral_address = ble_peripheral_address (peripheral);
     bool found = false;
     if (!params.mac_address.empty ())
     {
@@ -387,9 +381,9 @@ void BrainAlive::adapter_1_on_scan_found (
     }
 
     safe_logger (spdlog::level::trace, "address {}", peripheral_address);
-    simpleble_free (peripheral_address);
+    ble_free (peripheral_address);
     safe_logger (spdlog::level::trace, "identifier {}", peripheral_identified);
-    simpleble_free (peripheral_identified);
+    ble_free (peripheral_identified);
 
     if (found)
     {
@@ -401,11 +395,11 @@ void BrainAlive::adapter_1_on_scan_found (
     }
     else
     {
-        simpleble_peripheral_release_handle (peripheral);
+        ble_peripheral_release_handle (peripheral);
     }
 }
 
-void BrainAlive::read_data (simpleble_uuid_t service, simpleble_uuid_t characteristic,
+void BrainAlive::read_data (bf_ble_uuid_t service, bf_ble_uuid_t characteristic,
     const uint8_t *data, size_t size, int channel_num)
 {
     if (size == brainalive_packet_size)
