@@ -94,22 +94,22 @@ public:
     int get_board_sampling_rate (int preset) override;
     int send_command (std::string config);
 
-    void adapter_1_on_scan_start (bf_ble_adapter_t adapter);
-    void adapter_1_on_scan_stop (bf_ble_adapter_t adapter);
-    void adapter_1_on_scan_found (bf_ble_adapter_t adapter, bf_ble_peripheral_t peripheral);
-    void read_data (
-        bf_ble_uuid_t service, bf_ble_uuid_t characteristic, const uint8_t *data, size_t size);
+    void adapter_1_on_scan_start (simpleble_adapter_t adapter);
+    void adapter_1_on_scan_stop (simpleble_adapter_t adapter);
+    void adapter_1_on_scan_found (simpleble_adapter_t adapter, simpleble_peripheral_t peripheral);
+    void read_data (simpleble_uuid_t service, simpleble_uuid_t characteristic, const uint8_t *data,
+        size_t size);
 
 protected:
-    volatile bf_ble_adapter_t ganglion_adapter;
-    volatile bf_ble_peripheral_t ganglion_peripheral;
+    volatile simpleble_adapter_t ganglion_adapter;
+    volatile simpleble_peripheral_t ganglion_peripheral;
     bool initialized;
     bool is_streaming;
     uint8_t firmware;
     std::mutex m;
     std::condition_variable cv;
-    std::pair<bf_ble_uuid_t, bf_ble_uuid_t> notified_characteristics;
-    std::pair<bf_ble_uuid_t, bf_ble_uuid_t> write_characteristics;
+    std::pair<simpleble_uuid_t, simpleble_uuid_t> notified_characteristics;
+    std::pair<simpleble_uuid_t, simpleble_uuid_t> write_characteristics;
     std::string start_command;
     std::string stop_command;
     int current_sampling_rate;

@@ -76,7 +76,6 @@ SET (BOARD_CONTROLLER_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/ant_neuro/ant_neuro.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/enophone/enophone.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/ble_lib_board.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/ble_port.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/muse/muse.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/muse/muse_athena.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/brainalive/brainalive.cpp
@@ -146,7 +145,7 @@ target_include_directories (
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/ant_neuro
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/ant_neuro/inc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/enophone/inc
-    ${BRAINFLOW_BLE_INCLUDE_DIR}
+    ${BRAINFLOW_BLE_INCLUDE_DIRS}
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/brainalive/inc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/mentalab/inc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/emotibit/inc
@@ -163,15 +162,7 @@ target_compile_definitions(${BOARD_CONTROLLER_NAME} PRIVATE NOMINMAX BRAINFLOW_V
 
 if (BUILD_BLE)
     target_compile_definitions (${BOARD_CONTROLLER_NAME} PRIVATE BRAINFLOW_BUILD_BLE)
-    add_dependencies (${BOARD_CONTROLLER_NAME} brainflow_ble_btleplug)
-    if (BRAINFLOW_BLE_STATIC)
-        # TODO(android, ios): unverified; see src/ble/README.md "Platform status".
-        target_compile_definitions (${BOARD_CONTROLLER_NAME} PRIVATE STATIC_BRAINFLOW_BLE BRAINFLOW_BLE_STATIC)
-        target_link_libraries (${BOARD_CONTROLLER_NAME} PRIVATE "${BRAINFLOW_BLE_ARTIFACT}")
-        if (APPLE)
-            target_link_libraries (${BOARD_CONTROLLER_NAME} PRIVATE "-framework CoreBluetooth" "-framework Foundation")
-        endif (APPLE)
-    endif (BRAINFLOW_BLE_STATIC)
+    brainflow_ble_setup_board_controller (${BOARD_CONTROLLER_NAME})
 endif (BUILD_BLE)
 
 set_target_properties (${BOARD_CONTROLLER_NAME}

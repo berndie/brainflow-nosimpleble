@@ -1,4 +1,5 @@
 #include "ble_lib_board.h"
+#include "ble_port.h"
 
 
 BLELibBoard::BLELibBoard (int board_id, struct BrainFlowInputParams params)
@@ -37,159 +38,169 @@ bool BLELibBoard::init_dll_loader ()
         return api->field (__VA_ARGS__);                                                           \
     } while (0)
 
-void BLELibBoard::ble_free (void *handle)
+void BLELibBoard::simpleble_free (void *handle)
 {
     BLE_CALL (, free, handle);
 }
 
-size_t BLELibBoard::ble_adapter_get_count (void)
+size_t BLELibBoard::simpleble_adapter_get_count (void)
 {
     BLE_CALL (0, adapter_get_count);
 }
 
-bool BLELibBoard::ble_adapter_is_bluetooth_enabled (void)
+bool BLELibBoard::simpleble_adapter_is_bluetooth_enabled (void)
 {
     BLE_CALL (false, adapter_is_bluetooth_enabled);
 }
 
-bf_ble_adapter_t BLELibBoard::ble_adapter_get_handle (size_t index)
+simpleble_adapter_t BLELibBoard::simpleble_adapter_get_handle (size_t index)
 {
     BLE_CALL (NULL, adapter_get_handle, index);
 }
 
-void BLELibBoard::ble_adapter_release_handle (bf_ble_adapter_t handle)
+void BLELibBoard::simpleble_adapter_release_handle (simpleble_adapter_t handle)
 {
     BLE_CALL (, adapter_release_handle, handle);
 }
 
-bf_ble_err_t BLELibBoard::ble_adapter_scan_for (bf_ble_adapter_t handle, int timeout_ms)
+simpleble_err_t BLELibBoard::simpleble_adapter_scan_for (simpleble_adapter_t handle, int timeout_ms)
 {
-    BLE_CALL (BF_BLE_FAILURE, adapter_scan_for, handle, timeout_ms);
+    BLE_CALL (SIMPLEBLE_FAILURE, adapter_scan_for, handle, timeout_ms);
 }
 
-bf_ble_err_t BLELibBoard::ble_adapter_scan_start (bf_ble_adapter_t handle)
+simpleble_err_t BLELibBoard::simpleble_adapter_scan_start (simpleble_adapter_t handle)
 {
-    BLE_CALL (BF_BLE_FAILURE, adapter_scan_start, handle);
+    BLE_CALL (SIMPLEBLE_FAILURE, adapter_scan_start, handle);
 }
 
-bf_ble_err_t BLELibBoard::ble_adapter_scan_stop (bf_ble_adapter_t handle)
+simpleble_err_t BLELibBoard::simpleble_adapter_scan_stop (simpleble_adapter_t handle)
 {
-    BLE_CALL (BF_BLE_FAILURE, adapter_scan_stop, handle);
+    BLE_CALL (SIMPLEBLE_FAILURE, adapter_scan_stop, handle);
 }
 
-bf_ble_err_t BLELibBoard::ble_adapter_set_callback_on_scan_start (
-    bf_ble_adapter_t handle, bf_ble_on_scan_event_t callback, void *userdata)
+simpleble_err_t BLELibBoard::simpleble_adapter_set_callback_on_scan_start (
+    simpleble_adapter_t handle, bf_ble_on_scan_event_t callback, void *userdata)
 {
-    BLE_CALL (BF_BLE_FAILURE, adapter_set_callback_on_scan_start, handle, callback, userdata);
+    BLE_CALL (SIMPLEBLE_FAILURE, adapter_set_callback_on_scan_start, handle, callback, userdata);
 }
 
-bf_ble_err_t BLELibBoard::ble_adapter_set_callback_on_scan_stop (
-    bf_ble_adapter_t handle, bf_ble_on_scan_event_t callback, void *userdata)
+simpleble_err_t BLELibBoard::simpleble_adapter_set_callback_on_scan_stop (
+    simpleble_adapter_t handle, bf_ble_on_scan_event_t callback, void *userdata)
 {
-    BLE_CALL (BF_BLE_FAILURE, adapter_set_callback_on_scan_stop, handle, callback, userdata);
+    BLE_CALL (SIMPLEBLE_FAILURE, adapter_set_callback_on_scan_stop, handle, callback, userdata);
 }
 
-bf_ble_err_t BLELibBoard::ble_adapter_set_callback_on_scan_updated (
-    bf_ble_adapter_t handle, bf_ble_on_scan_peripheral_t callback, void *userdata)
+simpleble_err_t BLELibBoard::simpleble_adapter_set_callback_on_scan_updated (
+    simpleble_adapter_t handle, bf_ble_on_scan_peripheral_t callback, void *userdata)
 {
-    BLE_CALL (BF_BLE_FAILURE, adapter_set_callback_on_scan_updated, handle, callback, userdata);
+    BLE_CALL (SIMPLEBLE_FAILURE, adapter_set_callback_on_scan_updated, handle, callback, userdata);
 }
 
-bf_ble_err_t BLELibBoard::ble_adapter_set_callback_on_scan_found (
-    bf_ble_adapter_t handle, bf_ble_on_scan_peripheral_t callback, void *userdata)
+simpleble_err_t BLELibBoard::simpleble_adapter_set_callback_on_scan_found (
+    simpleble_adapter_t handle, bf_ble_on_scan_peripheral_t callback, void *userdata)
 {
-    BLE_CALL (BF_BLE_FAILURE, adapter_set_callback_on_scan_found, handle, callback, userdata);
+    BLE_CALL (SIMPLEBLE_FAILURE, adapter_set_callback_on_scan_found, handle, callback, userdata);
 }
 
-char *BLELibBoard::ble_peripheral_address (bf_ble_peripheral_t handle)
+char *BLELibBoard::simpleble_peripheral_address (simpleble_peripheral_t handle)
 {
     BLE_CALL (NULL, peripheral_address, handle);
 }
 
-char *BLELibBoard::ble_peripheral_identifier (bf_ble_peripheral_t handle)
+char *BLELibBoard::simpleble_peripheral_identifier (simpleble_peripheral_t handle)
 {
     BLE_CALL (NULL, peripheral_identifier, handle);
 }
 
-void BLELibBoard::ble_peripheral_release_handle (bf_ble_peripheral_t handle)
+void BLELibBoard::simpleble_peripheral_release_handle (simpleble_peripheral_t handle)
 {
     BLE_CALL (, peripheral_release_handle, handle);
 }
 
-bf_ble_err_t BLELibBoard::ble_peripheral_connect (bf_ble_peripheral_t handle)
+simpleble_err_t BLELibBoard::simpleble_peripheral_connect (simpleble_peripheral_t handle)
 {
-    BLE_CALL (BF_BLE_FAILURE, peripheral_connect, handle);
+    BLE_CALL (SIMPLEBLE_FAILURE, peripheral_connect, handle);
 }
 
-bf_ble_err_t BLELibBoard::ble_peripheral_disconnect (bf_ble_peripheral_t handle)
+simpleble_err_t BLELibBoard::simpleble_peripheral_disconnect (simpleble_peripheral_t handle)
 {
-    BLE_CALL (BF_BLE_FAILURE, peripheral_disconnect, handle);
+    BLE_CALL (SIMPLEBLE_FAILURE, peripheral_disconnect, handle);
 }
 
-size_t BLELibBoard::ble_peripheral_services_count (bf_ble_peripheral_t handle)
+size_t BLELibBoard::simpleble_peripheral_services_count (simpleble_peripheral_t handle)
 {
     BLE_CALL (0, peripheral_services_count, handle);
 }
 
-bf_ble_err_t BLELibBoard::ble_peripheral_services_get (
-    bf_ble_peripheral_t handle, size_t index, bf_ble_service_t *service)
+simpleble_err_t BLELibBoard::simpleble_peripheral_services_get (
+    simpleble_peripheral_t handle, size_t index, simpleble_service_t *service)
 {
-    BLE_CALL (BF_BLE_FAILURE, peripheral_services_get, handle, index, service);
+    BLE_CALL (SIMPLEBLE_FAILURE, peripheral_services_get, handle, index, service);
 }
 
-bf_ble_err_t BLELibBoard::ble_peripheral_write_request (bf_ble_peripheral_t handle,
-    bf_ble_uuid_t service, bf_ble_uuid_t characteristic, const uint8_t *data, size_t data_length)
+simpleble_err_t BLELibBoard::simpleble_peripheral_write_request (simpleble_peripheral_t handle,
+    simpleble_uuid_t service, simpleble_uuid_t characteristic, const uint8_t *data, size_t data_length)
 {
-    BLE_CALL (BF_BLE_FAILURE, peripheral_write_request, handle, service, characteristic, data,
+    BLE_CALL (SIMPLEBLE_FAILURE, peripheral_write_request, handle, service, characteristic, data,
         data_length);
 }
 
-bf_ble_err_t BLELibBoard::ble_peripheral_write_command (bf_ble_peripheral_t handle,
-    bf_ble_uuid_t service, bf_ble_uuid_t characteristic, const uint8_t *data, size_t data_length)
+simpleble_err_t BLELibBoard::simpleble_peripheral_write_command (simpleble_peripheral_t handle,
+    simpleble_uuid_t service, simpleble_uuid_t characteristic, const uint8_t *data, size_t data_length)
 {
-    BLE_CALL (BF_BLE_FAILURE, peripheral_write_command, handle, service, characteristic, data,
+    BLE_CALL (SIMPLEBLE_FAILURE, peripheral_write_command, handle, service, characteristic, data,
         data_length);
 }
 
-bf_ble_err_t BLELibBoard::ble_peripheral_notify (bf_ble_peripheral_t handle, bf_ble_uuid_t service,
-    bf_ble_uuid_t characteristic, bf_ble_on_notify_t callback, void *userdata)
+simpleble_err_t BLELibBoard::simpleble_peripheral_notify (simpleble_peripheral_t handle, simpleble_uuid_t service,
+    simpleble_uuid_t characteristic, bf_ble_on_notify_t callback, void *userdata)
 {
     BLE_CALL (
-        BF_BLE_FAILURE, peripheral_notify, handle, service, characteristic, callback, userdata);
+        SIMPLEBLE_FAILURE, peripheral_notify, handle, service, characteristic, callback, userdata);
 }
 
-bf_ble_err_t BLELibBoard::ble_peripheral_indicate (bf_ble_peripheral_t handle,
-    bf_ble_uuid_t service, bf_ble_uuid_t characteristic, bf_ble_on_notify_t callback,
+simpleble_err_t BLELibBoard::simpleble_peripheral_indicate (simpleble_peripheral_t handle,
+    simpleble_uuid_t service, simpleble_uuid_t characteristic, bf_ble_on_notify_t callback,
     void *userdata)
 {
     BLE_CALL (
-        BF_BLE_FAILURE, peripheral_indicate, handle, service, characteristic, callback, userdata);
+        SIMPLEBLE_FAILURE, peripheral_indicate, handle, service, characteristic, callback, userdata);
 }
 
-bf_ble_err_t BLELibBoard::ble_peripheral_unsubscribe (
-    bf_ble_peripheral_t handle, bf_ble_uuid_t service, bf_ble_uuid_t characteristic)
+simpleble_err_t BLELibBoard::simpleble_peripheral_unsubscribe (
+    simpleble_peripheral_t handle, simpleble_uuid_t service, simpleble_uuid_t characteristic)
 {
-    BLE_CALL (BF_BLE_FAILURE, peripheral_unsubscribe, handle, service, characteristic);
+    BLE_CALL (SIMPLEBLE_FAILURE, peripheral_unsubscribe, handle, service, characteristic);
 }
 
-size_t BLELibBoard::ble_peripheral_manufacturer_data_count (bf_ble_peripheral_t handle)
+size_t BLELibBoard::simpleble_peripheral_manufacturer_data_count (simpleble_peripheral_t handle)
 {
     BLE_CALL (0, peripheral_manufacturer_data_count, handle);
 }
 
-bf_ble_err_t BLELibBoard::ble_peripheral_manufacturer_data_get (
-    bf_ble_peripheral_t handle, size_t index, bf_ble_manufacturer_data_t *manufacturer_data)
+simpleble_err_t BLELibBoard::simpleble_peripheral_manufacturer_data_get (
+    simpleble_peripheral_t handle, size_t index, simpleble_manufacturer_data_t *manufacturer_data)
 {
-    BLE_CALL (BF_BLE_FAILURE, peripheral_manufacturer_data_get, handle, index, manufacturer_data);
+    BLE_CALL (SIMPLEBLE_FAILURE, peripheral_manufacturer_data_get, handle, index, manufacturer_data);
 }
 
-bf_ble_err_t BLELibBoard::ble_peripheral_read (bf_ble_peripheral_t handle, bf_ble_uuid_t service,
-    bf_ble_uuid_t characteristic, uint8_t **data, size_t *data_length)
+simpleble_err_t BLELibBoard::simpleble_peripheral_read (simpleble_peripheral_t handle, simpleble_uuid_t service,
+    simpleble_uuid_t characteristic, uint8_t **data, size_t *data_length)
 {
-    BLE_CALL (BF_BLE_FAILURE, peripheral_read, handle, service, characteristic, data, data_length);
+    BLE_CALL (SIMPLEBLE_FAILURE, peripheral_read, handle, service, characteristic, data, data_length);
 }
 
-bf_ble_err_t BLELibBoard::ble_peripheral_is_connected (bf_ble_peripheral_t handle, bool *connected)
+simpleble_err_t BLELibBoard::simpleble_peripheral_is_connected (simpleble_peripheral_t handle, bool *connected)
 {
-    BLE_CALL (BF_BLE_FAILURE, peripheral_is_connected, handle, connected);
+    BLE_CALL (SIMPLEBLE_FAILURE, peripheral_is_connected, handle, connected);
+}
+
+// simplecble/android.h compatibility: upstream board_controller.cpp calls this from JNI_OnLoad.
+extern "C" void simpleble_android_set_jvm (void *java_vm)
+{
+    const BlePortApi *api = ble_port::get ();
+    if ((api == NULL) || (api->android_set_jvm (java_vm) != BF_BLE_SUCCESS))
+    {
+        Board::board_logger->error ("failed to hand the JavaVM to the BLE adapter");
+    }
 }

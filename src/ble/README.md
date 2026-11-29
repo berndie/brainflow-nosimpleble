@@ -5,10 +5,10 @@ AAVAA v3) no longer depend on a specific BLE library. They talk to a **port**, a
 owned by BrainFlow. A BLE stack plugs in as an **adapter** that implements it.
 
 ```
- board drivers (ganglion_native.cpp, muse.cpp, ...)
-        │  ble_* helpers
+ board drivers (ganglion_native.cpp, muse.cpp, ...)    unchanged from upstream BrainFlow
+        │  simpleble_* helpers, simplecble/types.h       src/ble/compat (type aliases only)
         ▼
- BLELibBoard ──► ble_port (C++): function table, bound once      src/board_controller/ble_port.cpp
+ BLELibBoard ──► ble_port (C++): function table, bound once      src/ble/port/ble_port.cpp
         │
         ▼  brainflow_ble.h  (the port: C ABI, versioned)          src/ble/include/brainflow_ble/
  ┌──────────────┬───────────────────┐
@@ -24,8 +24,9 @@ owned by BrainFlow. A BLE stack plugs in as an **adapter** that implements it.
   BSD-3-Clause). `tools/ble/check_adapter_licenses.py` fails if any linked crate on any shipped
   platform stops being permissive.
 * **Swapping stacks costs one adapter, not five drivers.** The port mirrors the subset of the
-  SimpleBLE C API that BrainFlow used (`simpleble_X` became `bf_ble_X`), so drivers were ported
-  mechanically.
+  SimpleBLE C API that BrainFlow used (`simpleble_X` became `bf_ble_X`). `BLELibBoard` keeps
+  upstream's `simpleble_*` helper names and `src/ble/compat/simplecble/*.h` aliases the types,
+  so the drivers are upstream's files and new upstream BLE boards compile unchanged.
 * **Testing without hardware.** The mock adapter simulates a Ganglion, so the contract suite
   and real driver code run in CI.
 * **A C ABI at the boundary.** It keeps the existing runtime-loaded layout (`BoardController`
@@ -46,7 +47,7 @@ The contract is written out at the top of
   that their scan callback takes.
 * `connect` returns once services are discovered.
 
-[`src/tests/ble/ble_port_contract_test.cpp`](../tests/ble/ble_port_contract_test.cpp) checks
+[`src/ble/tests/ble_port_contract_test.cpp`](tests/ble_port_contract_test.cpp) checks
 these rules against any adapter.
 
 ## Adapters
@@ -90,9 +91,8 @@ Pass `-DCARGO_EXECUTABLE=...` if cargo is not on `PATH`, and
 
 ## Follow-ups
 
-* CI: done in the workflow files (Rust install, `-DBUILD_BLE=ON`, contract suite on both
-  adapters, Ganglion mock end-to-end, `cargo test`, licence check, rustup inside manylinux), but
-  not yet run on GitHub.
+* CI: upstream workflows install Rust through `.github/actions/setup-rust-ble` (or
+  `tools/ble/install_rust.sh` in manylinux); the BLE checks live in `.github/workflows/fork_ble.yml`.
 * Android: implement the JVM hook and package droidplug (`tools/build_android_aar.py` has a
   TODO; `tools/package_android_aar.py --extra-jar` ships extra jars). The SimpleBLE bridge jar
   and `libsimpleble-c.so` are no longer packaged.

@@ -33,8 +33,6 @@ SET (TESTS_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/board.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/brainflow_boards.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/ble_lib_board.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/ble_port.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/tests/ble/ble_port_contract_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/brainalive/brainalive.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/file_streamer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board_controller/multicast_streamer.cpp
@@ -90,8 +88,4 @@ set_target_properties (${TESTS_EXE_NAME}
 
 include(GoogleTest)
 gtest_discover_tests(${TESTS_EXE_NAME})
-
-if (TARGET brainflow_ble_mock)
-    add_dependencies (${TESTS_EXE_NAME} brainflow_ble_mock)
-    target_compile_definitions (${TESTS_EXE_NAME} PRIVATE BRAINFLOW_BLE_MOCK_PATH="$<TARGET_FILE:brainflow_ble_mock>")
-endif ()
+brainflow_ble_setup_tests (${TESTS_EXE_NAME})

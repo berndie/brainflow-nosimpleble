@@ -7,7 +7,20 @@
 # BUILD_BLE=ON builds the btleplug adapter with cargo. Set CARGO_EXECUTABLE if cargo is not on
 # PATH and BRAINFLOW_BLE_RUST_TARGET to cross-compile (e.g. aarch64-linux-android).
 
+#   src/ble/port                                    C++ side of the port used by BLELibBoard
+#   src/ble/compat                                  simplecble/*.h names for upstream drivers
+#
+# Upstream BrainFlow build files only include this file and call the two functions at the end,
+# so merges from upstream stay small.
+
 set (BRAINFLOW_BLE_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/ble/include)
+set (BRAINFLOW_BLE_INCLUDE_DIRS
+    ${BRAINFLOW_BLE_INCLUDE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ble/port
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ble/compat
+)
+set (BRAINFLOW_BLE_PORT_SRC ${CMAKE_CURRENT_SOURCE_DIR}/src/ble/port/ble_port.cpp)
+list (APPEND BOARD_CONTROLLER_SRC ${BRAINFLOW_BLE_PORT_SRC})
 set (BRAINFLOW_BLE_ADAPTER_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/ble/adapters/btleplug)
 set (BRAINFLOW_BLE_RUST_TARGET "" CACHE STRING "Rust target triple for the btleplug BLE adapter (empty: host)")
 
@@ -174,3 +187,28 @@ if (BUILD_TESTS AND NOT BRAINFLOW_BLE_STATIC)
         target_link_libraries (brainflow_ble_mock PRIVATE pthread)
     endif ()
 endif ()
+
+# Called from src/board_controller/build.cmake inside if (BUILD_BLE).
+function (brainflow_ble_setup_board_controller target)
+    add_dependencies (${target} brainflow_ble_btleplug)
+    if (BRAINFLOW_BLE_STATIC)
+        # TODO(android, ios): unverified; see src/ble/README.md "Platform status".
+        target_compile_definitions (${target} PRIVATE STATIC_BRAINFLOW_BLE BRAINFLOW_BLE_STATIC)
+        target_link_libraries (${target} PRIVATE "${BRAINFLOW_BLE_ARTIFACT}")
+        if (APPLE)
+            target_link_libraries (${target} PRIVATE "-framework CoreBluetooth" "-framework Foundation")
+        endif ()
+    endif ()
+endfunction ()
+
+# Called from src/tests/build.cmake: port sources, contract tests and the mock adapter.
+function (brainflow_ble_setup_tests target)
+    target_sources (${target} PRIVATE
+        ${BRAINFLOW_BLE_PORT_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/ble/tests/ble_port_contract_test.cpp
+    )
+    if (TARGET brainflow_ble_mock)
+        add_dependencies (${target} brainflow_ble_mock)
+        target_compile_definitions (${target} PRIVATE BRAINFLOW_BLE_MOCK_PATH="$<TARGET_FILE:brainflow_ble_mock>")
+    endif ()
+endfunction ()
