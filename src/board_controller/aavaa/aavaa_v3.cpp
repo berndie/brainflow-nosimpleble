@@ -115,6 +115,9 @@ int AAVAAv3::prepare_session ()
         safe_logger (spdlog::level::err, "Failed to find AAVAAv3 Device");
         res = (int)BrainFlowExitCodes::BOARD_NOT_READY_ERROR;
     }
+    // release the driver lock before stopping the scan: a scan callback that is still running
+    // may be waiting for it
+    lk.unlock ();
     simpleble_adapter_scan_stop (aavaa_adapter);
     if (res == (int)BrainFlowExitCodes::STATUS_OK)
     {

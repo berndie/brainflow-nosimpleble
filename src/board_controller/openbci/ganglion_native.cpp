@@ -136,6 +136,9 @@ int GanglionNative::prepare_session ()
         safe_logger (spdlog::level::err, "Failed to find Ganglion Device");
         res = (int)BrainFlowExitCodes::BOARD_NOT_READY_ERROR;
     }
+    // release the driver lock before stopping the scan: a scan callback that is still running
+    // may be waiting for it
+    lk.unlock ();
     simpleble_adapter_scan_stop (ganglion_adapter);
     if (res == (int)BrainFlowExitCodes::STATUS_OK)
     {
@@ -190,14 +193,24 @@ int GanglionNative::prepare_session ()
                 if (firmware == 0 &&
                     strcmp (service.characteristics[j].uuid.value, GANGLION_SOFTWARE_REVISION) == 0)
                 {
-                    uint8_t *data;
-                    size_t data_length;
-                    simpleble_peripheral_read (ganglion_peripheral, service.uuid,
-                        service.characteristics[j].uuid, &data, &data_length);
-
-                    // Data should be in the form x.x.x stored as ASCII values in the data buffer
-                    firmware = (data[0] == '3') ? 3 : 2;
-                    safe_logger (spdlog::level::info, "Detected firmware version {}", firmware);
+                    uint8_t *data = NULL;
+                    size_t data_length = 0;
+                    if ((simpleble_peripheral_read (ganglion_peripheral, service.uuid,
+                             service.characteristics[j].uuid, &data,
+                             &data_length) == SIMPLEBLE_SUCCESS) &&
+                        (data != NULL) && (data_length > 0))
+                    {
+                        // Data should be in the form x.x.x stored as ASCII values
+                        firmware = (data[0] == '3') ? 3 : 2;
+                        safe_logger (spdlog::level::info, "Detected firmware version {}", firmware);
+                    }
+                    else
+                    {
+                        firmware = 3;
+                        safe_logger (spdlog::level::warn,
+                            "Failed to read firmware version, assuming firmware 3");
+                    }
+                    simpleble_free (data);
                 }
 
                 if (strcmp (service.characteristics[j].uuid.value,

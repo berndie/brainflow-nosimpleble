@@ -161,6 +161,9 @@ int Muse::prepare_session ()
         safe_logger (spdlog::level::err, "Failed to find Muse Device");
         res = (int)BrainFlowExitCodes::BOARD_NOT_READY_ERROR;
     }
+    // release the driver lock before stopping the scan: a scan callback that is still running
+    // may be waiting for it
+    lk.unlock ();
     simpleble_adapter_scan_stop (muse_adapter);
     simpleble_adapter_set_callback_on_scan_found (muse_adapter, NULL, NULL);
     if (res == (int)BrainFlowExitCodes::STATUS_OK)
