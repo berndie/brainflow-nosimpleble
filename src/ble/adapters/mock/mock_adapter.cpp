@@ -338,10 +338,31 @@ namespace
 
     void stream_loop (std::shared_ptr<Peripheral> p)
     {
+        // Paced against an absolute schedule rather than a fixed sleep: sleep_for (10ms) can
+        // oversleep badly on loaded CI hosts (notably macOS), which would starve the consumer.
+        const auto period = std::chrono::milliseconds (10);
         uint8_t packet_id = 1;
+        auto next = std::chrono::steady_clock::now ();
         while (!p->stream_thread_stop)
         {
-            if (p->streaming && p->connected)
+            auto now = std::chrono::steady_clock::now ();
+            if (!(p->streaming && p->connected))
+            {
+                next = now + period;
+                std::this_thread::sleep_for (period);
+                continue;
+            }
+            if (now < next)
+            {
+                std::this_thread::sleep_until (next);
+                continue;
+            }
+            // catch up on missed periods, but never burst more than 1 s worth of packets
+            if (now - next > std::chrono::seconds (1))
+            {
+                next = now;
+            }
+            next += period;
             {
                 std::vector<uint8_t> packet (20);
                 make_ganglion_packet (packet_id, packet.data ());
@@ -371,7 +392,6 @@ namespace
                         }
                     });
             }
-            std::this_thread::sleep_for (std::chrono::milliseconds (10));
         }
     }
 

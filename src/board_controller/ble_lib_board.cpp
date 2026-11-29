@@ -139,21 +139,24 @@ simpleble_err_t BLELibBoard::simpleble_peripheral_services_get (
 }
 
 simpleble_err_t BLELibBoard::simpleble_peripheral_write_request (simpleble_peripheral_t handle,
-    simpleble_uuid_t service, simpleble_uuid_t characteristic, const uint8_t *data, size_t data_length)
+    simpleble_uuid_t service, simpleble_uuid_t characteristic, const uint8_t *data,
+    size_t data_length)
 {
     BLE_CALL (SIMPLEBLE_FAILURE, peripheral_write_request, handle, service, characteristic, data,
         data_length);
 }
 
 simpleble_err_t BLELibBoard::simpleble_peripheral_write_command (simpleble_peripheral_t handle,
-    simpleble_uuid_t service, simpleble_uuid_t characteristic, const uint8_t *data, size_t data_length)
+    simpleble_uuid_t service, simpleble_uuid_t characteristic, const uint8_t *data,
+    size_t data_length)
 {
     BLE_CALL (SIMPLEBLE_FAILURE, peripheral_write_command, handle, service, characteristic, data,
         data_length);
 }
 
-simpleble_err_t BLELibBoard::simpleble_peripheral_notify (simpleble_peripheral_t handle, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, bf_ble_on_notify_t callback, void *userdata)
+simpleble_err_t BLELibBoard::simpleble_peripheral_notify (simpleble_peripheral_t handle,
+    simpleble_uuid_t service, simpleble_uuid_t characteristic, bf_ble_on_notify_t callback,
+    void *userdata)
 {
     BLE_CALL (
         SIMPLEBLE_FAILURE, peripheral_notify, handle, service, characteristic, callback, userdata);
@@ -163,8 +166,8 @@ simpleble_err_t BLELibBoard::simpleble_peripheral_indicate (simpleble_peripheral
     simpleble_uuid_t service, simpleble_uuid_t characteristic, bf_ble_on_notify_t callback,
     void *userdata)
 {
-    BLE_CALL (
-        SIMPLEBLE_FAILURE, peripheral_indicate, handle, service, characteristic, callback, userdata);
+    BLE_CALL (SIMPLEBLE_FAILURE, peripheral_indicate, handle, service, characteristic, callback,
+        userdata);
 }
 
 simpleble_err_t BLELibBoard::simpleble_peripheral_unsubscribe (
@@ -181,16 +184,19 @@ size_t BLELibBoard::simpleble_peripheral_manufacturer_data_count (simpleble_peri
 simpleble_err_t BLELibBoard::simpleble_peripheral_manufacturer_data_get (
     simpleble_peripheral_t handle, size_t index, simpleble_manufacturer_data_t *manufacturer_data)
 {
-    BLE_CALL (SIMPLEBLE_FAILURE, peripheral_manufacturer_data_get, handle, index, manufacturer_data);
+    BLE_CALL (
+        SIMPLEBLE_FAILURE, peripheral_manufacturer_data_get, handle, index, manufacturer_data);
 }
 
-simpleble_err_t BLELibBoard::simpleble_peripheral_read (simpleble_peripheral_t handle, simpleble_uuid_t service,
-    simpleble_uuid_t characteristic, uint8_t **data, size_t *data_length)
+simpleble_err_t BLELibBoard::simpleble_peripheral_read (simpleble_peripheral_t handle,
+    simpleble_uuid_t service, simpleble_uuid_t characteristic, uint8_t **data, size_t *data_length)
 {
-    BLE_CALL (SIMPLEBLE_FAILURE, peripheral_read, handle, service, characteristic, data, data_length);
+    BLE_CALL (
+        SIMPLEBLE_FAILURE, peripheral_read, handle, service, characteristic, data, data_length);
 }
 
-simpleble_err_t BLELibBoard::simpleble_peripheral_is_connected (simpleble_peripheral_t handle, bool *connected)
+simpleble_err_t BLELibBoard::simpleble_peripheral_is_connected (
+    simpleble_peripheral_t handle, bool *connected)
 {
     BLE_CALL (SIMPLEBLE_FAILURE, peripheral_is_connected, handle, connected);
 }

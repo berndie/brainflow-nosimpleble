@@ -46,9 +46,9 @@ extern "C"
 
 #if defined(_WIN32) && !defined(BRAINFLOW_BLE_STATIC)
 #ifdef BRAINFLOW_BLE_BUILDING
-#define BF_BLE_API __declspec (dllexport)
+#define BF_BLE_API __declspec(dllexport)
 #else
-#define BF_BLE_API __declspec (dllimport)
+#define BF_BLE_API __declspec(dllimport)
 #endif
 #elif defined(__GNUC__)
 #define BF_BLE_API __attribute__ ((visibility ("default")))

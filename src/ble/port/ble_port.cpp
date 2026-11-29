@@ -77,7 +77,7 @@ namespace
     }
 #endif
 
-    void bind ()
+    void bind_adapter ()
     {
         std::string error;
         if (!bind_table (api_table, error))
@@ -109,7 +109,7 @@ std::string ble_port::default_library_name ()
 
 const BlePortApi *ble_port::get (std::string *error)
 {
-    std::call_once (bind_once, bind);
+    std::call_once (bind_once, bind_adapter);
     if ((api == NULL) && (error != NULL))
     {
         *error = bind_error;
