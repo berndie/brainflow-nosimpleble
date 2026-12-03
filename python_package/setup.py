@@ -75,6 +75,7 @@ setup(
             os.path.join('lib', 'brainflow_ble32.dll'),
             os.path.join('lib', 'libbrainflow_ble.so'),
             os.path.join('lib', 'libbrainflow_ble.dylib'),
+            os.path.join('lib', 'THIRD-PARTY-NOTICES.txt'),
             os.path.join('lib', 'libonnxruntime_arm64.dylib'),
             os.path.join('lib', 'libonnxruntime_arm64.so'),
             os.path.join('lib', 'libonnxruntime_x64.dylib'),

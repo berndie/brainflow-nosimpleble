@@ -1,10 +1,15 @@
 name: Run Deploy
 
+# brainflow-nosimpleble release. Builds the native libraries with deploy_cpp_libs.yml (BLE on),
+# packages them for every language, and with publish=true creates the GitHub Release and
+# publishes to PyPI, npm, NuGet and GitHub Packages (Maven). FORK.md "Releasing" lists the
+# secrets. Version: the upstream version this is built from, plus .postN for a fork re-release.
+
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: New Version
+        description: Version, e.g. 5.24.0 or 5.24.0.post1 (tools/fork/release_version.py)
         default: ""
         required: true
       publish:
@@ -12,11 +17,21 @@ on:
         default: "false"
         required: true
 
+permissions:
+  contents: write   # GitHub Release and tag
+  packages: write   # Maven package on GitHub Packages
+  id-token: write   # OIDC tokens for trusted publishing to NuGet, PyPI and npm (no stored keys)
 
 jobs:
-  RunDeploy:
-    runs-on: windows-2022
-
+  Version:
+    runs-on: ubuntu-latest
+    outputs:
+      pypi: ${{ steps.version.outputs.pypi }}
+      maven: ${{ steps.version.outputs.maven }}
+      native: ${{ steps.version.outputs.native }}
+      tag: ${{ steps.version.outputs.tag }}
+      nuget: ${{ steps.version.outputs.nuget }}
+      semver: ${{ steps.version.outputs.semver }}
     steps:
     # check users permission
     - name: "Check Permissions"
@@ -25,9 +40,44 @@ jobs:
         permission: "admin"
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    - name: Clone Repository
+      uses: actions/checkout@v4
+    - name: Map Version Per Registry
+      id: version
+      run: python3 tools/fork/release_version.py "$VERSION" --github-output
+      env:
+        VERSION: ${{ github.event.inputs.version }}
+    - name: Tag Must Not Exist Yet
+      if: github.event.inputs.publish == 'true'
+      run: |
+        if git ls-remote --exit-code --tags origin "refs/tags/$TAG"; then
+          echo "::error::tag $TAG already exists; bump .postN for a new release"
+          exit 1
+        fi
+      env:
+        TAG: ${{ steps.version.outputs.tag }}
+
+  # Release/static Windows, Release Linux (manylinux_2_28) and Release macOS (universal) libraries
+  BuildLibs:
+    needs: Version
+    uses: ./.github/workflows/deploy_cpp_libs.yml
+    with:
+      version: ${{ needs.Version.outputs.native }}
+
+  RunDeploy:
+    needs: [Version, BuildLibs]
+    runs-on: windows-2022
+    env:
+      PYPI_VERSION: ${{ needs.Version.outputs.pypi }}
+      MAVEN_VERSION: ${{ needs.Version.outputs.maven }}
+      NUGET_VERSION: ${{ needs.Version.outputs.nuget }}
+      SEMVER_VERSION: ${{ needs.Version.outputs.semver }}
+      RELEASE_TAG: ${{ needs.Version.outputs.tag }}
+
+    steps:
     # Install Dependencies
     - name: Clone Repository
-      uses: actions/checkout@v2
+      uses: actions/checkout@v4
     - name: Set up Python
       uses: actions/setup-python@v4
       with:
@@ -37,7 +87,7 @@ jobs:
     - name: Install Python Deploy Tools
       run: |
         python -m pip install --upgrade pip
-        python -m pip install setuptools wheel twine awscli
+        python -m pip install setuptools wheel twine
       shell: cmd
     - name: Install Node
       uses: actions/setup-node@v3
@@ -53,68 +103,76 @@ jobs:
         java-version: 11.0.3
     - name: Add msbuild to PATH
       uses: microsoft/setup-msbuild@v1.0.2
+    - name: Setup Rust For License Notices
+      uses: ./.github/actions/setup-rust-ble
     - name: Print Inputs
       run: |
         echo ${{ github.event.inputs.version }}
         echo ${{ github.event.inputs.publish }}
+    # fills the MATLAB headers and the package folders' Windows libraries; the downloaded
+    # release libraries below overwrite the binaries
     - name: Compile x64
       run: |
         mkdir %GITHUB_WORKSPACE%\build64
         cd %GITHUB_WORKSPACE%\build64
-        cmake -DBRAINFLOW_VERSION=%GITHUB_SHA% -DWARNINGS_AS_ERRORS=ON -G "Visual Studio 17 2022" -A x64 -DCMAKE_SYSTEM_VERSION=8.1 -DCMAKE_INSTALL_PREFIX=..\installed64\ ..
+        cmake -DBRAINFLOW_VERSION=%PYPI_VERSION% -DWARNINGS_AS_ERRORS=ON -G "Visual Studio 17 2022" -A x64 -DCMAKE_SYSTEM_VERSION=8.1 -DCMAKE_INSTALL_PREFIX=..\installed64\ ..
         cmake --build . --target install --config Release -j 2 --parallel 2
       shell: cmd
-    # Download all artifacts from AWS
+    # Libraries from deploy_cpp_libs.yml (same workflow run)
     - name: Download Linux Libs
-      run: |
-        New-Item $env:GITHUB_WORKSPACE\linux -itemtype directory
-        aws s3 cp s3://brainflow/$env:GITHUB_SHA/linux/ $env:GITHUB_WORKSPACE\linux\ --recursive
-        ls $env:GITHUB_WORKSPACE\linux\
-      env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      uses: actions/download-artifact@v4
+      with:
+        name: compiled_libs_ubuntu-latest_Release
+        path: dl\linux
     - name: Download MacOS Libs
-      run: |
-        New-Item $env:GITHUB_WORKSPACE\macos -itemtype directory
-        aws s3 cp s3://brainflow/$env:GITHUB_SHA/macos_release/ $env:GITHUB_WORKSPACE\macos\ --recursive
-        ls $env:GITHUB_WORKSPACE\macos\
-      env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      uses: actions/download-artifact@v4
+      with:
+        name: compiled_libs_macos-15_Release
+        path: dl\macos
     - name: Download Win x64 Libs
-      run: |
-        New-Item $env:GITHUB_WORKSPACE\win64 -itemtype directory
-        aws s3 cp s3://brainflow/$env:GITHUB_SHA/win64/lib/ $env:GITHUB_WORKSPACE\win64\ --recursive
-        ls $env:GITHUB_WORKSPACE\win64\
-      env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      uses: actions/download-artifact@v4
+      with:
+        name: compiled_libs_x64_Release_static
+        path: dl\win64
     - name: Download Win x32 Libs
+      uses: actions/download-artifact@v4
+      with:
+        name: compiled_libs_Win32_Release_static
+        path: dl\win32
+    - name: Collect Libs
       run: |
-        New-Item $env:GITHUB_WORKSPACE\win32 -itemtype directory
-        aws s3 cp s3://brainflow/$env:GITHUB_SHA/win32/lib/ $env:GITHUB_WORKSPACE\win32\ --recursive
-        ls $env:GITHUB_WORKSPACE\win32\
-      env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        $sources = @{ linux = 'dl\linux\linux_Release\lib'; macos = 'dl\macos\macos_Release\lib';
+                      win64 = 'dl\win64\x64_Release_static\lib'; win32 = 'dl\win32\Win32_Release_static\lib' }
+        foreach ($name in $sources.Keys) {
+          $src = Join-Path $env:GITHUB_WORKSPACE $sources[$name]
+          if (-not (Test-Path $src)) { throw "missing $src" }
+          New-Item $env:GITHUB_WORKSPACE\$name -itemtype directory
+          Copy-Item "$src\*" -Destination "$env:GITHUB_WORKSPACE\$name" -Recurse -Force
+          ls $env:GITHUB_WORKSPACE\$name
+        }
+        foreach ($lib in 'linux\libbrainflow_ble.so', 'macos\libbrainflow_ble.dylib', 'win64\brainflow_ble.dll', 'win32\brainflow_ble32.dll') {
+          if (-not (Test-Path $env:GITHUB_WORKSPACE\$lib)) { throw "BLE adapter missing: $lib" }
+        }
+    # THIRD-PARTY-NOTICES.txt goes into the linux folder, so every package step below copies it
+    # next to the libraries together with them
+    - name: Generate Third-Party Notices
+      run: python tools/fork/generate_third_party_notices.py --out $env:GITHUB_WORKSPACE\linux\THIRD-PARTY-NOTICES.txt
     - name: Install 7Zip PowerShell Module
       shell: powershell
       run: Install-Module 7Zip4PowerShell -Force -Verbose
 
-    # Prepare packages
+    # Prepare packages; everything that is released is collected in dist\
     - name: Prepare Libs
       run: |
+        New-Item $env:GITHUB_WORKSPACE\dist -itemtype directory
         New-Item $env:GITHUB_WORKSPACE\compiled_libs -itemtype directory
         Copy-Item "$env:GITHUB_WORKSPACE\linux\*" -Destination "$env:GITHUB_WORKSPACE\compiled_libs" -Recurse -Force -Filter *.*
         Copy-Item "$env:GITHUB_WORKSPACE\macos\*" -Destination "$env:GITHUB_WORKSPACE\compiled_libs" -Recurse -Force -Filter *.*
         Copy-Item "$env:GITHUB_WORKSPACE\win64\*" -Destination "$env:GITHUB_WORKSPACE\compiled_libs" -Recurse -Force -Filter *.*
         Copy-Item "$env:GITHUB_WORKSPACE\win32\*" -Destination "$env:GITHUB_WORKSPACE\compiled_libs" -Recurse -Force -Filter *.*
         ls $env:GITHUB_WORKSPACE\compiled_libs
-        Compress-7Zip -Path $env:GITHUB_WORKSPACE\compiled_libs -ArchiveFileName $env:GITHUB_WORKSPACE\compiled_libs.tar -Format Tar
-        aws s3 cp $env:GITHUB_WORKSPACE\compiled_libs.tar s3://brainflow/$env:GITHUB_SHA/compiled_libs.tar
-      env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        Compress-7Zip -Path $env:GITHUB_WORKSPACE\compiled_libs -ArchiveFileName $env:GITHUB_WORKSPACE\dist\compiled_libs.tar -Format Tar
+        Copy-Item "$env:GITHUB_WORKSPACE\linux\THIRD-PARTY-NOTICES.txt" -Destination "$env:GITHUB_WORKSPACE\dist"
     - name: Prepare Node Package
       run: |
         cd $env:GITHUB_WORKSPACE\nodejs_package\
@@ -123,16 +181,12 @@ jobs:
         Copy-Item "$env:GITHUB_WORKSPACE\win64\*" -Destination "$env:GITHUB_WORKSPACE\nodejs_package\brainflow\lib" -Recurse -Force -Filter *.*
         Copy-Item "$env:GITHUB_WORKSPACE\win32\*" -Destination "$env:GITHUB_WORKSPACE\nodejs_package\brainflow\lib" -Recurse -Force -Filter *.*
         ls $env:GITHUB_WORKSPACE\nodejs_package\brainflow\lib
-        (gc .\package.json).replace('0.0.0-development', $env:VERSION) | Out-File -encoding ASCII package.json
+        (gc .\package.json).replace('0.0.0-development', $env:SEMVER_VERSION) | Out-File -encoding ASCII package.json
         type package.json
         npm install
         npm run build
         npm pack
-        aws s3 cp $env:GITHUB_WORKSPACE\nodejs_package\ s3://brainflow/$env:GITHUB_SHA/npm --recursive
-      env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        VERSION: ${{ github.event.inputs.version }}
+        Copy-Item *.tgz -Destination "$env:GITHUB_WORKSPACE\dist"
     - name: Prepare Java Package
       run: |
         cd $env:GITHUB_WORKSPACE\java_package\brainflow
@@ -141,18 +195,16 @@ jobs:
         Copy-Item "$env:GITHUB_WORKSPACE\win64\*" -Destination "$env:GITHUB_WORKSPACE\java_package\brainflow\src\main\resources" -Recurse -Force -Filter *.*
         Copy-Item "$env:GITHUB_WORKSPACE\win32\*" -Destination "$env:GITHUB_WORKSPACE\java_package\brainflow\src\main\resources" -Recurse -Force -Filter *.*
         ls $env:GITHUB_WORKSPACE\java_package\brainflow\src\main\resources
-        (gc .\pom.xml).replace('0.0.1-SNAPSHOT', $env:VERSION) | Out-File -encoding ASCII pom.xml
+        (gc .\pom.xml).replace('0.0.1-SNAPSHOT', $env:MAVEN_VERSION) | Out-File -encoding ASCII pom.xml
         type pom.xml
         (gc .\settings.xml).replace('USER',$env:PUBLISH_USER) | Out-File -encoding ASCII settings.xml
         (gc .\settings.xml).replace('TOKEN',$env:PUBLISH_TOKEN) | Out-File -encoding ASCII settings.xml
         mvn package
-        aws s3 cp $env:GITHUB_WORKSPACE\java_package\brainflow\target\ s3://brainflow/$env:GITHUB_SHA/jars --recursive
+        Get-ChildItem target\*.jar | foreach { Copy-Item $_.FullName -Destination "$env:GITHUB_WORKSPACE\dist\brainflow-nosimpleble-$env:MAVEN_VERSION-$($_.Name)" }
       env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        PUBLISH_USER: ${{ secrets.PUBLISH_USER }}
-        PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
-        VERSION: ${{ github.event.inputs.version }}
+        # GitHub Packages accepts the workflow token; no personal access token needed
+        PUBLISH_USER: ${{ github.actor }}
+        PUBLISH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     - name: Prepare Python Package
       run: |
         cd $env:GITHUB_WORKSPACE\python_package\
@@ -161,33 +213,18 @@ jobs:
         Copy-Item "$env:GITHUB_WORKSPACE\win64\*" -Destination "$env:GITHUB_WORKSPACE\python_package\brainflow\lib" -Recurse -Force -Filter *.*
         Copy-Item "$env:GITHUB_WORKSPACE\win32\*" -Destination "$env:GITHUB_WORKSPACE\python_package\brainflow\lib" -Recurse -Force -Filter *.*
         ls $env:GITHUB_WORKSPACE\python_package\brainflow\lib
-        (gc .\setup.py).replace('0.0.1', $env:VERSION) | Out-File -encoding ASCII setup.py
+        (gc .\setup.py).replace('0.0.1', $env:PYPI_VERSION) | Out-File -encoding ASCII setup.py
         type setup.py
         python setup.py sdist bdist_wheel
-        aws s3 cp $env:GITHUB_WORKSPACE\python_package\ s3://brainflow/$env:GITHUB_SHA/whl --recursive
-      env:
-        PYPI_PASSWORD: ${{ secrets.PYPI_PASSWORD }}
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        VERSION: ${{ github.event.inputs.version }}
+        twine check dist/*.whl
+        Copy-Item dist\*.whl -Destination "$env:GITHUB_WORKSPACE\dist"
+    # The Rust crate bundles all native libraries (ONNX Runtime alone is >50 MB), far over the
+    # 10 MB crates.io limit, so it is not published; the version is still stamped for local use.
     - name: Prepare Rust Package
       run: |
         cd $env:GITHUB_WORKSPACE\rust_package\brainflow
-        Copy-Item "$env:GITHUB_WORKSPACE\linux\*" -Destination "$env:GITHUB_WORKSPACE\rust_package\brainflow\lib" -Recurse -Force -Filter *.*
-        Copy-Item "$env:GITHUB_WORKSPACE\macos\*" -Destination "$env:GITHUB_WORKSPACE\rust_package\brainflow\lib" -Recurse -Force -Filter *.*
-        Copy-Item "$env:GITHUB_WORKSPACE\win64\*" -Destination "$env:GITHUB_WORKSPACE\rust_package\brainflow\lib" -Recurse -Force -Filter *.*
-        Copy-Item "$env:GITHUB_WORKSPACE\win32\*" -Destination "$env:GITHUB_WORKSPACE\rust_package\brainflow\lib" -Recurse -Force -Filter *.*
-        ls $env:GITHUB_WORKSPACE\rust_package\brainflow\lib
-        (gc .\Cargo.toml).replace('0.0.1', $env:VERSION) | Out-File -encoding ASCII Cargo.toml
+        (gc .\Cargo.toml).replace('0.0.1', $env:SEMVER_VERSION) | Out-File -encoding ASCII Cargo.toml
         type Cargo.toml
-        cargo login $env:CARGO_TOKEN
-    #    cargo publish --dry-run --allow-dirty
-    #    aws s3 cp $env:GITHUB_WORKSPACE\rust_package\brainflow s3://brainflow/$env:GITHUB_SHA/rust --recursive
-      env:
-        CARGO_TOKEN: ${{ secrets.CARGO_TOKEN }}
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        VERSION: ${{ github.event.inputs.version }}
     - name: Prepare Nuget Package
       run: |
         Copy-Item "$env:GITHUB_WORKSPACE\linux\*" -Destination "$env:GITHUB_WORKSPACE\csharp_package\brainflow\brainflow\lib" -Recurse -Force -Filter *.*
@@ -201,14 +238,10 @@ jobs:
         dotnet restore brainflow.sln
         msbuild brainflow.sln /p:Configuration=Release /p:Platform="Any CPU"
         cd $env:GITHUB_WORKSPACE\csharp_package\brainflow\brainflow
-        (gc .\brainflow.csproj).replace('0.0.1', $env:VERSION) | Out-File -encoding ASCII brainflow.csproj
+        (gc .\brainflow.csproj).replace('0.0.1', $env:NUGET_VERSION) | Out-File -encoding ASCII brainflow.csproj
         type brainflow.csproj
-        dotnet pack brainflow.csproj -c Release
-        aws s3 cp $env:GITHUB_WORKSPACE\csharp_package\brainflow\brainflow s3://brainflow/$env:GITHUB_SHA/nuget --recursive
+        dotnet pack brainflow.csproj -c Release -o $env:GITHUB_WORKSPACE\dist
       env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        VERSION: ${{ github.event.inputs.version }}
         NUGET_ENABLE_LEGACY_CSPROJ_PACK: true
     - name: Prepare Matlab Package
       run: |
@@ -217,46 +250,112 @@ jobs:
         Copy-Item "$env:GITHUB_WORKSPACE\win64\*" -Destination "$env:GITHUB_WORKSPACE\matlab_package\brainflow\lib" -Recurse -Force -Filter *.*
         Copy-Item "$env:GITHUB_WORKSPACE\win32\*" -Destination "$env:GITHUB_WORKSPACE\matlab_package\brainflow\lib" -Recurse -Force -Filter *.*
         ls $env:GITHUB_WORKSPACE\matlab_package\brainflow\lib
-        Compress-7Zip -Path $env:GITHUB_WORKSPACE\matlab_package -ArchiveFileName $env:GITHUB_WORKSPACE\matlab_package.tar -Format Tar
-        aws s3 cp $env:GITHUB_WORKSPACE\matlab_package.tar s3://brainflow/$env:GITHUB_SHA/matlab_package.tar
-      env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        VERSION: ${{ github.event.inputs.version }}
-    # publish packages
-    - name: Publish Packages
-      if: github.event.inputs.publish == 'true'
-      run: |
-        cd $env:GITHUB_WORKSPACE\nodejs_package
-        echo "//registry.npmjs.org/:_authToken=$env:NPM_TOKEN" > .npmrc
-        npm publish
-        cd $env:GITHUB_WORKSPACE\java_package\brainflow
-        mvn -s $env:GITHUB_WORKSPACE\java_package\brainflow\settings.xml deploy -Dregistry=https://maven.pkg.github.com/brainflow-dev -Dtoken=$env:PUBLISH_TOKEN
-        cd $env:GITHUB_WORKSPACE\python_package
-        twine upload --skip-existing dist/*.whl --user __token__ --password $env:PYPI_PASSWORD
-        cd $env:GITHUB_WORKSPACE\rust_package\brainflow
-      env:
-        NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        CARGO_TOKEN: ${{ secrets.CARGO_TOKEN }}
-        PYPI_PASSWORD: ${{ secrets.PYPI_PASSWORD }}
-        PUBLISH_USER: ${{ secrets.PUBLISH_USER }}
-        PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+        Compress-7Zip -Path $env:GITHUB_WORKSPACE\matlab_package -ArchiveFileName $env:GITHUB_WORKSPACE\dist\matlab_package.tar -Format Tar
     # create java package for java 8, will be removed
     - name: Java 8 package
       run: |
         cd $env:GITHUB_WORKSPACE\java_package\brainflow
+        Copy-Item pom.xml -Destination pom.java11.xml
         (gc .\pom.xml).replace('<source>11</source>', '<source>1.8</source>') | Out-File -encoding ASCII pom.xml
         (gc .\pom.xml).replace('<target>11</target>', '<target>1.8</target>') | Out-File -encoding ASCII pom.xml
         type pom.xml
         mvn clean
-        Remove-Item "$env:GITHUB_WORKSPACE\java_package\brainflow\src\main\java\module-info.java"
-        Copy-Item "$env:GITHUB_WORKSPACE\linux\*" -Destination "$env:GITHUB_WORKSPACE\java_package\brainflow\src\main\resources" -Recurse -Force -Filter *.*
-        Copy-Item "$env:GITHUB_WORKSPACE\macos\*" -Destination "$env:GITHUB_WORKSPACE\java_package\brainflow\src\main\resources" -Recurse -Force -Filter *.*
-        Copy-Item "$env:GITHUB_WORKSPACE\win64\*" -Destination "$env:GITHUB_WORKSPACE\java_package\brainflow\src\main\resources" -Recurse -Force -Filter *.*
-        Copy-Item "$env:GITHUB_WORKSPACE\win32\*" -Destination "$env:GITHUB_WORKSPACE\java_package\brainflow\src\main\resources" -Recurse -Force -Filter *.*
-        ls $env:GITHUB_WORKSPACE\java_package\brainflow\src\main\resources
+        Move-Item src\main\java\module-info.java -Destination module-info.java.bak
         mvn package
-        aws s3 cp $env:GITHUB_WORKSPACE\java_package\brainflow\target\ s3://brainflow/$env:GITHUB_SHA/jars_java8 --recursive
+        Get-ChildItem target\*.jar | foreach { Copy-Item $_.FullName -Destination "$env:GITHUB_WORKSPACE\dist\brainflow-nosimpleble-$env:MAVEN_VERSION-java8-$($_.Name)" }
+        # restore the Java 11 build for the Maven publish step
+        Move-Item module-info.java.bak -Destination src\main\java\module-info.java
+        Move-Item pom.java11.xml -Destination pom.xml -Force
+        mvn clean
+    - name: List Release Files
+      run: ls $env:GITHUB_WORKSPACE\dist
+    - name: Upload Release Files
+      uses: actions/upload-artifact@v4
+      with:
+        name: release_${{ needs.Version.outputs.tag }}
+        path: dist
+
+    # publish: GitHub Release first (Julia downloads compiled_libs.tar from it), then registries.
+    # Each registry is its own step so a failure shows which one; rerun with a new .postN.
+    # PyPI and npm are published by the Linux jobs below from the release_<version> artifact.
+    - name: Create GitHub Release
+      if: github.event.inputs.publish == 'true'
+      run: |
+        gh release create $env:RELEASE_TAG --target $env:GITHUB_SHA --title "brainflow-nosimpleble $env:RELEASE_TAG" --notes "BrainFlow without SimpleBLE (BLE via btleplug), built from $env:GITHUB_SHA. Install: pip install brainflow-nosimpleble==$env:PYPI_VERSION, npm install brainflow-nosimpleble@$env:SEMVER_VERSION, NuGet brainflow-nosimpleble $env:NUGET_VERSION, Maven org.brainflow:brainflow-nosimpleble:$env:MAVEN_VERSION (GitHub Packages). Third-party licenses: THIRD-PARTY-NOTICES.txt."
+        gh release upload $env:RELEASE_TAG (Get-ChildItem $env:GITHUB_WORKSPACE\dist\* | ForEach-Object { $_.FullName })
       env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    # Trusted publishing: nuget.org checks the GitHub OIDC token against the policy for this
+    # repository and deploy.yml and returns an API key valid for about an hour.
+    - name: NuGet Login
+      if: github.event.inputs.publish == 'true'
+      id: nuget_login
+      uses: NuGet/login@v1
+      with:
+        user: ${{ vars.NUGET_USER }}
+    - name: Publish NuGet
+      if: github.event.inputs.publish == 'true'
+      run: |
+        dotnet nuget push "$env:GITHUB_WORKSPACE\dist\*.nupkg" --api-key $env:NUGET_API_KEY --source https://api.nuget.org/v3/index.json --skip-duplicate
+      env:
+        NUGET_API_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
+    - name: Publish Maven (GitHub Packages)
+      if: github.event.inputs.publish == 'true'
+      run: |
+        cd $env:GITHUB_WORKSPACE\java_package\brainflow
+        mvn -s $env:GITHUB_WORKSPACE\java_package\brainflow\settings.xml deploy -DskipTests
+
+  # Trusted publishing to PyPI: the PyPA action runs only on Linux, so it gets its own job. PyPI
+  # needs a (pending) trusted publisher for this repository and deploy.yml; see FORK.md.
+  PublishPyPI:
+    needs: [Version, RunDeploy]
+    if: github.event.inputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+    - name: Download Release Files
+      uses: actions/download-artifact@v4
+      with:
+        name: release_${{ needs.Version.outputs.tag }}
+        path: dist
+    - name: Keep Only The Wheel
+      run: |
+        mkdir pypi
+        mv dist/*.whl pypi/
+        ls -l pypi
+    - name: Publish PyPI
+      uses: pypa/gh-action-pypi-publish@release/v1
+      with:
+        packages-dir: pypi/
+        skip-existing: true
+
+  # Trusted publishing to npm (npm >= 11.5.1). npm has no pending publishers: the very first
+  # publish of brainflow-nosimpleble needs the optional NPM_TOKEN secret; delete it afterwards.
+  PublishNpm:
+    needs: [Version, RunDeploy]
+    if: github.event.inputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+    - name: Download Release Files
+      uses: actions/download-artifact@v4
+      with:
+        name: release_${{ needs.Version.outputs.tag }}
+        path: dist
+    - name: Install Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: 24
+    - name: Update npm
+      run: |
+        npm install -g npm@^11.5.1
+        npm --version
+    - name: Publish npm
+      run: |
+        # without NPM_TOKEN, npm authenticates with the workflow's OIDC token (trusted publishing);
+        # an .npmrc with an empty token would block that, so only write one when the secret is set
+        if [ -n "$NPM_TOKEN" ]; then
+          echo "//registry.npmjs.org/:_authToken=$NPM_TOKEN" > "$HOME/.npmrc"
+        fi
+        # -postN versions are SemVer pre-releases; make them the default install anyway
+        npm publish dist/*.tgz --access public --tag latest
+      env:
+        NPM_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -19,6 +19,16 @@ jobs:
       uses: ./.github/actions/setup-rust-ble
     - name: BLE Adapter License Check
       run: python3 tools/ble/check_adapter_licenses.py
+    - name: Third-Party Notices Generate
+      # deploy.yml ships this file in every package; fails on unlisted third_party dirs or crates
+      # without license files
+      run: python3 tools/fork/generate_third_party_notices.py --out THIRD-PARTY-NOTICES.txt
+    - name: Release Version Mapping
+      run: |
+        python3 tools/fork/release_version.py 5.24.0.post1 | grep -qx 'nuget=5.24.0.1'
+        python3 tools/fork/release_version.py 5.24.0.post1 | grep -qx 'semver=5.24.0-post1'
+        python3 tools/fork/release_version.py 5.24.0 | grep -qx 'semver=5.24.0'
+        ! python3 tools/fork/release_version.py 5.24.0-post1
 
   Linux:
     runs-on: ubuntu-latest

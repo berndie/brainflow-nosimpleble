@@ -86,7 +86,10 @@ def apply(root, names, repository):
     e.replace('java_package/brainflow/pom.xml', '<name>brainflow</name>', '<name>%s</name>' % names['maven_artifact_id'])
     # NuGet (namespace stays brainflow)
     e.replace('csharp_package/brainflow/brainflow/brainflow.csproj', '<PackageId>brainflow</PackageId>',
-              '<PackageId>%s</PackageId>' % names['nuget'])
+              '<PackageId>%s</PackageId>\n    <PackageLicenseExpression>MIT</PackageLicenseExpression>\n'
+              '    <PackageProjectUrl>%s</PackageProjectUrl>\n'
+              '    <Description>BrainFlow without SimpleBLE: Bluetooth Low Energy via btleplug. Import namespace: brainflow.</Description>'
+              % (names['nuget'], url or 'https://github.com/%s' % UPSTREAM_REPOSITORY))
     # crates.io: keep the library name so `use brainflow::...` still works
     e.replace('rust_package/brainflow/Cargo.toml', '[package]\nname = "brainflow"\n',
               '[lib]\nname = "brainflow"\n\n[package]\nname = "%s"\n' % names['cargo'])

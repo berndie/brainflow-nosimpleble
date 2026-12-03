@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Test Version
+        description: Released version to test, e.g. 5.24.0.post1
         default: ""
         required: true
 
@@ -27,7 +27,7 @@ jobs:
       with:
         version: 1.3.1
     - name: Install Python Package
-      run: python -m pip install brainflow==$env:VERSION
+      run: python -m pip install brainflow-nosimpleble==$env:VERSION
       env:
         VERSION: ${{ github.event.inputs.version }}
     # run tests, single test per language is ok here
@@ -47,7 +47,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        os: [ubuntu-20.04, macos-13]
+        os: [ubuntu-latest, macos-15]
 
     steps:
     # install dependencies
@@ -58,14 +58,14 @@ jobs:
       with:
         version: 1.3.1
     - name: Install Python Dependencies
-      if: (matrix.os == 'ubuntu-20.04')
+      if: (matrix.os == 'ubuntu-latest')
       run: |
         sudo -H apt-get update -y
         sudo -H apt-get install -y python3-setuptools python3-pygments
       env:
         DEBIAN_FRONTEND: noninteractive
     - name: Install Python Package
-      run: sudo -H python3 -m pip install brainflow==${VERSION}
+      run: sudo -H python3 -m pip install --break-system-packages brainflow-nosimpleble==${VERSION}
       env:
         VERSION: ${{ github.event.inputs.version }}
     # run tests, single test per language is ok here

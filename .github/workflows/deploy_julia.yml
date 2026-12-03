@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: New Version
+        description: Released version, e.g. 5.24.0.post1 (deploy.yml must have published it)
         default: ""
         required: true
       publish:
@@ -15,7 +15,9 @@ on:
 
 jobs:
   BumpJuliaVersion:
-    runs-on: windows-2019
+    runs-on: windows-2022
+    permissions:
+      contents: write
 
     steps:
     # check users permission
@@ -38,17 +40,25 @@ jobs:
       run: |
         echo ${{ github.event.inputs.version }}
         echo ${{ github.event.inputs.publish }}
+    # brainflow-nosimpleble: point the Julia artifact at this fork's GitHub Release
+    - name: Map Version
+      id: version
+      run: python tools/fork/release_version.py "$env:VERSION" --github-output
+      env:
+        VERSION: ${{ github.event.inputs.version }}
     - name: Change Julia Files
       run: |
+        $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/compiled_libs.tar"
         cd $env:GITHUB_WORKSPACE\julia_package\brainflow\src
-        (gc .\brainflow_url.jl) -replace '[0-9]+.[0-9]+.[0-9]+', $env:VERSION | Out-File -encoding ASCII brainflow_url.jl
+        (gc .\brainflow_url.jl) -replace 'https://github.com/[^"]+/compiled_libs.tar', $url | Out-File -encoding ASCII brainflow_url.jl
         cd $env:GITHUB_WORKSPACE\julia_package\brainflow
-        (gc .\Artifacts.toml) -replace '[0-9]+.[0-9]+.[0-9]+', $env:VERSION | Out-File -encoding ASCII Artifacts.toml
-        (gc .\Project.toml) -replace 'version = "[0-9]+.[0-9]+.[0-9]+"', "version = `"$env:VERSION`"" | Out-File -encoding ASCII Project.toml
+        (gc .\Project.toml) -replace 'version = "[^"]+"', "version = `"$env:VERSION`"" | Out-File -encoding ASCII Project.toml
+        type src\brainflow_url.jl
         julia generate_brainflow_artifact.jl
         git diff $env:GITHUB_WORKSPACE\julia_package > $env:GITHUB_WORKSPACE\julia.patch
       env:
-        VERSION: ${{ github.event.inputs.version }}
+        TAG: ${{ steps.version.outputs.tag }}
+        VERSION: ${{ steps.version.outputs.semver }}
     - name: Upload Julia Diff
       uses: actions/upload-artifact@v4
       with:
@@ -59,7 +69,7 @@ jobs:
       uses: EndBug/add-and-commit@v6
       with:
         add: '-u julia_package'
-        author_name: Andrey1994
-        author_email: andrey@brainflow.org
-        message: 'Bump Julia Version'
+        author_name: github-actions[bot]
+        author_email: 41898282+github-actions[bot]@users.noreply.github.com
+        message: 'Bump Julia Version to ${{ github.event.inputs.version }}'
         token: ${{ secrets.GITHUB_TOKEN }}
