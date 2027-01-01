@@ -41,6 +41,10 @@ Changes to upstream files, kept as small as possible:
 * A few lines in `src/board_controller/build.cmake`, `src/tests/build.cmake`, the workflows
   (Rust setup, `-DBUILD_BLE=ON` in release builds), package library lists (`brainflow_ble`
   instead of `simpleble-c`), `LICENSE`, Android AAR scripts and build docs.
+* Upstream workflow steps that build SimpleBLE stay in place, but their `if:` also requires
+  `hashFiles('third_party/SimpleBLE/...') != ''`, so they never run in the fork. Disable such
+  steps this way instead of deleting them: a one-line change rarely conflicts when upstream edits
+  the steps around it. `tools/fork/check_no_simpleble.sh` allows only these steps.
 
 ## Package names
 
