@@ -1,8 +1,9 @@
 # brainflow-nosimpleble (fork-owned): merges upstream BrainFlow into a sync branch and opens a pull request.
 #
-# Pull requests opened with the default GITHUB_TOKEN do not trigger other workflows. To get CI
-# on sync pull requests, add a repository secret FORK_SYNC_TOKEN (a fine-grained token with
-# contents and pull-requests write access to this repository).
+# Needs a repository secret FORK_SYNC_TOKEN: a fine-grained token for this repository with
+# Contents, Pull requests and Workflows read/write. The default GITHUB_TOKEN cannot push commits
+# that change .github/workflows (most upstream merges do), and pull requests it opens do not
+# trigger CI.
 name: Fork Sync Upstream
 
 on:
@@ -63,9 +64,18 @@ jobs:
     - name: Open Pull Request
       if: steps.merge.outputs.changed == 'true'
       run: |
-        git push --force origin "$SYNC_BRANCH"
-        if [ -z "$(gh pr list --head "$SYNC_BRANCH" --state open --json number --jq '.[].number')" ]; then
-          gh pr create --head "$SYNC_BRANCH" --base "${{ github.event.repository.default_branch }}" \
+        if ! git push --force origin "$SYNC_BRANCH"; then
+          if [ -z "${{ secrets.FORK_SYNC_TOKEN != '' && 'set' || '' }}" ]; then
+            echo "::error::Push rejected. Add a FORK_SYNC_TOKEN secret (fine-grained token with Contents, Pull requests and Workflows read/write); GITHUB_TOKEN cannot push workflow changes. See FORK.md."
+          else
+            echo "::error::Push rejected. Check that FORK_SYNC_TOKEN has Contents, Pull requests and Workflows read/write and has not expired."
+          fi
+          exit 1
+        fi
+        # --repo: sync_upstream.sh adds an "upstream" remote, which gh would otherwise pick as the
+        # target repository (brainflow-dev/brainflow).
+        if [ -z "$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$SYNC_BRANCH" --state open --json number --jq '.[].number')" ]; then
+          gh pr create --repo "$GITHUB_REPOSITORY" --head "$SYNC_BRANCH" --base "${{ github.event.repository.default_branch }}" \
             --title "Merge upstream BrainFlow $UPSTREAM_REF into brainflow-nosimpleble" \
             --body "Automated merge of brainflow-dev/brainflow \`$UPSTREAM_REF\` by \`tools/fork/sync_upstream.sh\`. SimpleBLE changes are dropped automatically. Merge with a merge commit, not squash, so the next sync starts from here."
         fi
