@@ -491,6 +491,18 @@ class DataHandlerDLL(object):
         self.perform_ica_with_options.argtypes = self.perform_ica.argtypes + [
             ctypes.c_int, ctypes.c_double, ctypes.c_int]
 
+        self.rereference_channels = self.lib.rereference_channels
+        self.rereference_channels.restype = ctypes.c_int
+        self.rereference_channels.argtypes = [
+            ndpointer(ctypes.c_double, flags=('C_CONTIGUOUS', 'WRITEABLE')),
+            ctypes.c_int,
+            ctypes.c_int,
+            ndpointer(ctypes.c_int32, flags='C_CONTIGUOUS'),
+            ctypes.c_int,
+            ndpointer(ctypes.c_int32, flags='C_CONTIGUOUS'),
+            ctypes.c_int,
+        ]
+
         self.create_streaming_filter = self.lib.create_streaming_filter
         self.create_streaming_filter.restype = ctypes.c_int
         self.create_streaming_filter.argtypes = [
@@ -1197,7 +1209,7 @@ class DataFilter(object):
         if period <= 0:
             raise BrainFlowError('Invalid value for period', BrainFlowExitCodes.INVALID_ARGUMENTS_ERROR.value)
 
-        downsampled_data = numpy.zeros(int(data.shape[0] / period)).astype(numpy.float64)
+        downsampled_data = numpy.zeros(int(data.shape[0] / period), dtype=numpy.float64)
         res = DataHandlerDLL.get_instance().perform_downsampling(data, data.shape[0], period, operation,
                                                                  downsampled_data)
         if res != BrainFlowExitCodes.STATUS_OK.value:
@@ -1226,7 +1238,7 @@ class DataFilter(object):
         if (not isinstance(decomposition_level, (int, numpy.integer)) or not 1 <= decomposition_level <= 100 or
                 data.size == 0 or data.size + 2 * decomposition_level * 41 > 2147483647):
             raise BrainFlowError('invalid wavelet dimensions', BrainFlowExitCodes.INVALID_ARGUMENTS_ERROR.value)
-        wavelet_coeffs = numpy.zeros(data.shape[0] + 2 * decomposition_level * (40 + 1)).astype(numpy.float64)
+        wavelet_coeffs = numpy.zeros(data.shape[0] + 2 * decomposition_level * (40 + 1), dtype=numpy.float64)
         lengths = numpy.zeros(decomposition_level + 1).astype(numpy.int32)
         res = DataHandlerDLL.get_instance().perform_wavelet_transform(data, data.shape[0], wavelet,
                                                                       decomposition_level, extension_type,
@@ -1451,8 +1463,8 @@ class DataFilter(object):
 
         check_memory_layout_row_major(data, 1)
 
-        ampls = numpy.zeros(int(data.shape[0] / 2 + 1)).astype(numpy.float64)
-        freqs = numpy.zeros(int(data.shape[0] / 2 + 1)).astype(numpy.float64)
+        ampls = numpy.zeros(int(data.shape[0] / 2 + 1), dtype=numpy.float64)
+        freqs = numpy.zeros(int(data.shape[0] / 2 + 1), dtype=numpy.float64)
         res = DataHandlerDLL.get_instance().get_psd(data, data.shape[0], sampling_rate, window, ampls, freqs)
         if res != BrainFlowExitCodes.STATUS_OK.value:
             raise BrainFlowError('unable to calc psd', res)
@@ -1479,8 +1491,8 @@ class DataFilter(object):
 
         check_memory_layout_row_major(data, 1)
 
-        ampls = numpy.zeros(int(nfft / 2 + 1)).astype(numpy.float64)
-        freqs = numpy.zeros(int(nfft / 2 + 1)).astype(numpy.float64)
+        ampls = numpy.zeros(int(nfft / 2 + 1), dtype=numpy.float64)
+        freqs = numpy.zeros(int(nfft / 2 + 1), dtype=numpy.float64)
         res = DataHandlerDLL.get_instance().get_psd_welch(data, data.shape[0], nfft, overlap, sampling_rate, window,
                                                           ampls, freqs)
         if res != BrainFlowExitCodes.STATUS_OK.value:
@@ -1771,10 +1783,10 @@ class DataFilter(object):
             raise BrainFlowError('invalid ICA dimensions or options', BrainFlowExitCodes.INVALID_ARGUMENTS_ERROR.value)
         data_1d = numpy.ascontiguousarray(data[channels_to_use], dtype=numpy.float64).ravel()
 
-        w = numpy.zeros(num_components * num_components).astype(numpy.float64)
-        k = numpy.zeros(len(channels_to_use) * num_components).astype(numpy.float64)
-        a = numpy.zeros(num_components * len(channels_to_use)).astype(numpy.float64)
-        s = numpy.zeros(data.shape[1] * num_components).astype(numpy.float64)
+        w = numpy.zeros(num_components * num_components, dtype=numpy.float64)
+        k = numpy.zeros(len(channels_to_use) * num_components, dtype=numpy.float64)
+        a = numpy.zeros(num_components * len(channels_to_use), dtype=numpy.float64)
+        s = numpy.zeros(data.shape[1] * num_components, dtype=numpy.float64)
 
         res = DataHandlerDLL.get_instance().perform_ica_with_options(
             data_1d, len(channels_to_use), data.shape[1], num_components, w, k, a, s,
@@ -1788,6 +1800,44 @@ class DataFilter(object):
         s = s.reshape(num_components, data.shape[1])
 
         return w, k, a, s
+
+    @classmethod
+    def rereference_channels(cls, data, channels: List, reference_channels: List) -> None:
+        """re-reference selected EEG/EXG channels in-place
+
+        Computes an element-wise mean across ``reference_channels`` and subtracts that
+        reference from each channel listed in ``channels``. Overlap between the two lists
+        is allowed and is the usual pattern for common average referencing. Channel indices
+        are zero-based.
+
+        :param data: writable float64 2d array with shape (channels, samples)
+        :type data: NDArray[Shape["*, *"], Float64]
+        :param channels: zero-based indices of channels to update
+        :type channels: List
+        :param reference_channels: zero-based indices used to compute the mean reference
+        :type reference_channels: List
+        """
+        check_memory_layout_row_major(data, 2)
+        if data.dtype != numpy.float64 or not data.flags.writeable:
+            raise BrainFlowError('data must be a writable float64 array',
+                                 BrainFlowExitCodes.INVALID_ARGUMENTS_ERROR.value)
+        channels_arr = cls._validated_channel_indices(channels, data.shape[0], 'channels')
+        reference_arr = cls._validated_channel_indices(
+            reference_channels, data.shape[0], 'reference_channels')
+        res = DataHandlerDLL.get_instance().rereference_channels(
+            data, data.shape[0], data.shape[1], channels_arr, channels_arr.size,
+            reference_arr, reference_arr.size)
+        if res != BrainFlowExitCodes.STATUS_OK.value:
+            raise BrainFlowError('unable to rereference channels', res)
+
+    @staticmethod
+    def _validated_channel_indices(channels, num_channels: int, arg_name: str):
+        indices = numpy.asarray(channels)
+        if (indices.ndim != 1 or indices.size == 0 or indices.dtype.kind not in 'iu' or
+                numpy.any(indices < 0) or numpy.any(indices >= num_channels)):
+            raise BrainFlowError('invalid %s' % arg_name,
+                                 BrainFlowExitCodes.INVALID_ARGUMENTS_ERROR.value)
+        return numpy.ascontiguousarray(indices, dtype=numpy.int32)
 
     @classmethod
     def perform_ifft(cls, data):
@@ -1939,7 +1989,7 @@ class DataFilter(object):
         if res != BrainFlowExitCodes.STATUS_OK.value:
             raise BrainFlowError('unable to determine number of elements in file', res)
 
-        data_arr = numpy.zeros(num_elements[0]).astype(numpy.float64)
+        data_arr = numpy.zeros(num_elements[0], dtype=numpy.float64)
         num_rows = numpy.zeros(1).astype(numpy.int32)
         num_cols = numpy.zeros(1).astype(numpy.int32)
 

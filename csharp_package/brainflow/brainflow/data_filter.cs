@@ -543,7 +543,7 @@ namespace brainflow
         /// <param name="end_pos">end pos, end_pos - start_pos must be even</param>
         /// <param name="window">window function</param>
         /// <returns>complex array of size N / 2 + 1 of fft data</returns>
-        public static Complex[] perform_fft (double[] data, int start_pos, int end_pos, int window)
+        public static unsafe Complex[] perform_fft (double[] data, int start_pos, int end_pos, int window)
         {
             if ((start_pos < 0) || (end_pos > data.Length) || (start_pos >= end_pos))
             {
@@ -554,13 +554,15 @@ namespace brainflow
             {
                 throw new BrainFlowError ((int)BrainFlowExitCodes.INVALID_ARGUMENTS_ERROR);
             }
-            double[] data_to_process = new double[len];
-            Array.Copy (data, start_pos, data_to_process, 0, len);
             double[] temp_re = new double[len / 2 + 1];
             double[] temp_im = new double[len / 2 + 1];
             Complex[] output = new Complex[len / 2 + 1];
 
-            int res = DataHandlerLibrary.perform_fft (data_to_process, len, window, temp_re, temp_im);
+            int res;
+            fixed (double* input = &data[start_pos])
+            {
+                res = DataHandlerLibrary.perform_fft (input, len, window, temp_re, temp_im);
+            }
             if (res != (int)BrainFlowExitCodes.STATUS_OK)
             {
                 throw new BrainFlowError (res);
@@ -833,6 +835,34 @@ namespace brainflow
             return return_data;
         }
 
+        public static void rereference_channels (double[,] data, int[] channels, int[] reference_channels)
+        {
+            if (data == null || channels == null || reference_channels == null)
+            {
+                throw new BrainFlowError ((int)BrainFlowExitCodes.INVALID_ARGUMENTS_ERROR);
+            }
+            int rows = data.GetLength (0);
+            int cols = data.GetLength (1);
+            if (rows <= 0 || cols <= 0 || (long)rows * cols > int.MaxValue)
+            {
+                throw new BrainFlowError ((int)BrainFlowExitCodes.INVALID_ARGUMENTS_ERROR);
+            }
+            double[] data_1d = data.Flatten ();
+            int res = DataHandlerLibrary.rereference_channels (data_1d, rows, cols, channels, channels.Length,
+                    reference_channels, reference_channels.Length);
+            if (res != (int)BrainFlowExitCodes.STATUS_OK)
+            {
+                throw new BrainFlowError (res);
+            }
+            for (int i = 0; i < rows; i++)
+            {
+                for (int j = 0; j < cols; j++)
+                {
+                    data[i, j] = data_1d[i * cols + j];
+                }
+            }
+        }
+
         /// <summary>
         /// Calculate normalized mean powers for bands 2-4, 4-8, 8-13, 13-30, 30-45 Hz.
         /// Uses get_custom_band_powers preprocessing and minimum retained data length.
@@ -863,15 +893,7 @@ namespace brainflow
                     throw new BrainFlowError ((int)BrainFlowExitCodes.INVALID_ARGUMENTS_ERROR);
                 }
             }
-            int cols = data.GetLength (1);
-            double[] input = new double[channels.Length * cols];
-            double[] row = new double[cols];
-            for (int i = 0; i < channels.Length; i++)
-            {
-                data.GetRow (channels[i], row);
-                Array.Copy (row, 0, input, i * cols, cols);
-            }
-            return input;
+            return pack_channels (data, channels);
         }
 
         /// <summary>Inspect unique raw channels and return per-channel flags and measurements.</summary>
@@ -945,7 +967,7 @@ namespace brainflow
         /// <param name="sampling_rate">sampling rate</param>
         /// <param name="window">window function</param>
         /// <returns>Tuple of ampls and freqs arrays of size N / 2 + 1</returns>
-        public static Tuple<double[], double[]> get_psd (double[] data, int start_pos, int end_pos, int sampling_rate, int window)
+        public static unsafe Tuple<double[], double[]> get_psd (double[] data, int start_pos, int end_pos, int sampling_rate, int window)
         {
             if ((start_pos < 0) || (end_pos > data.Length) || (start_pos >= end_pos))
             {
@@ -956,12 +978,14 @@ namespace brainflow
             {
                 throw new BrainFlowError ((int)BrainFlowExitCodes.INVALID_ARGUMENTS_ERROR);
             }
-            double[] data_to_process = new double[len];
-            Array.Copy (data, start_pos, data_to_process, 0, len);
             double[] temp_ampls = new double[len / 2 + 1];
             double[] temp_freqs = new double[len / 2 + 1];
 
-            int res = DataHandlerLibrary.get_psd (data_to_process, len, sampling_rate, window, temp_ampls, temp_freqs);
+            int res;
+            fixed (double* input = &data[start_pos])
+            {
+                res = DataHandlerLibrary.get_psd (input, len, sampling_rate, window, temp_ampls, temp_freqs);
+            }
             if (res != (int)BrainFlowExitCodes.STATUS_OK)
             {
                 throw new BrainFlowError (res);

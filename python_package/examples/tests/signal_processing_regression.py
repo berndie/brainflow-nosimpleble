@@ -3,6 +3,7 @@
 Run against freshly built libraries with this checkout's Python package on PYTHONPATH.
 """
 
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -88,12 +89,17 @@ class SignalProcessingRegression(unittest.TestCase):
             spectrum[20] = complex(value, 0)
             self.assert_invalid(DataFilter.perform_ifft, spectrum)
 
-    def test_long_linear_detrend_matches_scipy(self):
+    def test_long_linear_detrend_matches_least_squares_fit(self):
         data = 3.0 + 0.02 * np.arange(200_000, dtype=np.float64)
         data += 0.5 * np.sin(np.arange(len(data)) * 0.11)
-        expected = signal.detrend(data)
+        # scipy.signal.detrend is off by more than 5e-11 here on Linux ARM64, so fit the line
+        # with correctly rounded sums instead.
+        time = np.arange(len(data)) - (len(data) - 1) / 2
+        centered = data - math.fsum(data) / len(data)
+        slope = math.fsum(time * centered) / math.fsum(time * time)
+        expected = centered - slope * time
         DataFilter.detrend(data, 2)
-        np.testing.assert_allclose(data, expected, atol=5e-11, rtol=0)
+        np.testing.assert_allclose(data, expected, atol=5e-12, rtol=0)
 
     def test_singleton_and_large_magnitude_statistics(self):
         for operation in (1, 2):
@@ -163,6 +169,20 @@ class SignalProcessingRegression(unittest.TestCase):
                     actual = original.copy()
                     DataFilter.perform_rolling_filter(actual, period, operation)
                     np.testing.assert_allclose(actual, expected, atol=1e-14, rtol=0)
+
+    def test_rolling_mean_returns_exact_zero_after_burst_leaves_window(self):
+        data = np.array([1., 1., 6., 0., 0., 0., 0.])
+        DataFilter.perform_rolling_filter(data, 3, 0)
+        self.assertEqual(data[5], 0.0)
+        self.assertEqual(data[6], 0.0)
+
+        for period in (3, 7, 16):
+            for burst_len in (1, period - 1, period, period + 2):
+                with self.subTest(period=period, burst_len=burst_len):
+                    signal_data = np.zeros(burst_len + 2 * period + 5, dtype=np.float64)
+                    signal_data[:burst_len] = np.linspace(1.0, 1e6, burst_len)
+                    DataFilter.perform_rolling_filter(signal_data, period, 0)
+                    np.testing.assert_array_equal(signal_data[burst_len + period - 1:], 0.0)
 
     def test_huge_constant_zero_phase_filter_does_not_overflow_padding(self):
         data = np.full(128, 1e308)
