@@ -516,9 +516,27 @@ try
     {
         if (operation == 0)
         {
-            if (i >= period)
-                add_sum (-original[i - period] / scale);
-            add_sum (original[i] / scale);
+            if (i >= period && (i % period) == 0)
+            {
+                sum = 0.0;
+                correction = 0.0;
+                for (int j = i - period + 1; j <= i; j++)
+                    add_sum (original[j] / scale);
+            }
+            // A window can go silent between two periodic resyncs.
+            else if (i >= period && original[i] == 0.0 && original[i - period] != 0.0 &&
+                std::all_of (original.begin () + (i - period + 1), original.begin () + i,
+                    [] (double value) { return value == 0.0; }))
+            {
+                sum = 0.0;
+                correction = 0.0;
+            }
+            else
+            {
+                if (i >= period)
+                    add_sum (-original[i - period] / scale);
+                add_sum (original[i] / scale);
+            }
             data[i] = std::max (-1.0, std::min (1.0, sum / std::min (period, i + 1))) * scale;
         }
         else
@@ -594,6 +612,57 @@ try
             output[i] =
                 period % 2 ? block[period / 2] : block[period / 2 - 1] / 2 + block[period / 2] / 2;
         }
+    }
+    return ok;
+}
+catch (...)
+{
+    return failure;
+}
+
+int rereference_channels (double *data, int rows, int cols, int *channels, int channels_len,
+    int *reference_channels, int reference_channels_len)
+try
+{
+    if (!data || !channels || !reference_channels || rows < 1 || cols < 1 || channels_len < 1 ||
+        reference_channels_len < 1 || (int64_t)rows * cols > std::numeric_limits<int>::max ())
+        return invalid;
+
+    std::set<int> seen_channels;
+    std::set<int> seen_reference;
+    for (int i = 0; i < channels_len; i++)
+    {
+        int channel = channels[i];
+        if (channel < 0 || channel >= rows || !seen_channels.insert (channel).second)
+            return invalid;
+    }
+    for (int i = 0; i < reference_channels_len; i++)
+    {
+        int channel = reference_channels[i];
+        if (channel < 0 || channel >= rows || !seen_reference.insert (channel).second)
+            return invalid;
+    }
+
+    for (int channel : seen_channels)
+        if (!finite_signal (data + (size_t)channel * cols, cols))
+            return invalid;
+    for (int channel : seen_reference)
+        if (!seen_channels.count (channel) && !finite_signal (data + (size_t)channel * cols, cols))
+            return invalid;
+
+    std::vector<double> reference ((size_t)cols, 0.0);
+    const double scale = 1.0 / reference_channels_len;
+    for (int i = 0; i < reference_channels_len; i++)
+    {
+        const double *row = data + (size_t)reference_channels[i] * cols;
+        for (int t = 0; t < cols; t++)
+            reference[(size_t)t] += row[t] * scale;
+    }
+    for (int i = 0; i < channels_len; i++)
+    {
+        double *row = data + (size_t)channels[i] * cols;
+        for (int t = 0; t < cols; t++)
+            row[t] -= reference[(size_t)t];
     }
     return ok;
 }
